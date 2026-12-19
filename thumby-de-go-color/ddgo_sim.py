@@ -131,7 +131,7 @@ class GameState:
 
         self.whistle_done = [False] * 4
         self.whistle_missed = [False] * 4
-        self.active_whistle_dist_m = -1
+        self.active_whistle_dist_m = -999
 
         self.ats_active = False
         self.ats_timer_ms = 0
@@ -242,7 +242,7 @@ class GameState:
                 curve = val
         self.active_curve = curve
 
-        w_dist = -1
+        w_dist = -999
         for i, wm in enumerate(leg["whistles"]):
             if not self.whistle_done[i] and not self.whistle_missed[i]:
                 d = wm - pos_m

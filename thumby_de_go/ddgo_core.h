@@ -166,7 +166,7 @@ struct GameState {
     // Whistles (max 4 per leg)
     bool    whistle_done[4];
     bool    whistle_missed[4];
-    int32_t active_whistle_dist_m; // -1 if not near
+    int32_t active_whistle_dist_m; // -999 if none near
 
     // Penalties & comfort
     bool    ats_active;

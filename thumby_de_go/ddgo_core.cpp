@@ -100,8 +100,8 @@ static void update_track_context(GameState& s) {
     }
     s.active_curve = curve;
 
-    // Nearest upcoming whistle zone
-    int32_t w_dist = -1;
+    // Nearest upcoming whistle zone (-999 when none in range)
+    int32_t w_dist = -999;
     for (uint8_t i = 0; i < leg.whistle_count; ++i) {
         if (!s.whistle_done[i] && !s.whistle_missed[i]) {
             int32_t d = leg.whistles_m[i] - pos_m;
