@@ -97,10 +97,16 @@ class _FrameBufAdapter:
 
 def main():
     engine.fps_limit(20)
+    if hasattr(engine_draw, "set_background_color") and hasattr(engine_draw, "black"):
+        engine_draw.set_background_color(engine_draw.black)
+
     state = sim.GameState()
     feedback = Feedback(engine_io, engine_audio, engine_resources)
 
-    fb_raw = framebuf.FrameBuffer(engine_draw.back_fb_data(), gfx.W, gfx.H, framebuf.RGB565)
+    # Render into our own 128x128 RGB565 buffer, then copy into whichever
+    # back buffer the engine currently exposes (avoids stale-buffer ghosting).
+    work_buf = bytearray(gfx.W * gfx.H * 2)
+    fb_raw = framebuf.FrameBuffer(work_buf, gfx.W, gfx.H, framebuf.RGB565)
     adapter = _FrameBufAdapter(fb_raw)
 
     btn_up = getattr(engine_io, "UP", None)
@@ -144,8 +150,11 @@ def main():
         feedback.update(state.events, horn_held, state.mode, state.brake, sim.FIXED_DT_MS)
 
         gfx.render(adapter, state, rtc_hour=rtc_hour, rtc_hm=rtc_hm)
-        if hasattr(engine_draw, "update"):
-            engine_draw.update()
+        # Copy full frame atomically into the active back buffer and let
+        # engine.tick() handle the single swap (do not call engine_draw.update()
+        # separately or it double-swaps and strobes at 20 Hz!).
+        dst = engine_draw.back_fb_data()
+        dst[:] = work_buf
 
 
 main()

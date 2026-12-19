@@ -151,10 +151,10 @@ def _draw_track_view(st):
     d.drawLine(18, 8, vp_x - 1, hy - 3, 1)
     d.drawLine(54, 8, vp_x + 1, hy - 3, 1)
 
-    # Perspective sleepers & catenary poles
+    # Perspective sleepers & catenary poles (scroll forward toward camera)
     phase = (st.pos_cm // 20) % 10
     for k in range(5):
-        t = k * 10 + (10 - phase)
+        t = k * 10 + phase
         y = hy + (t * t * (by - hy)) // 2500
         if y <= hy or y > by:
             continue

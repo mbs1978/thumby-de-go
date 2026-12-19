@@ -116,11 +116,10 @@ static inline void draw_track_view(MonoCanvas& fb, const GameState& s) {
     fb.line(18, 8, vp_x - 1, horizon_y - 3, 1);
     fb.line(54, 8, vp_x + 1, horizon_y - 3, 1);
 
-    // Perspective sleepers (scroll with pos_cm)
+    // Perspective sleepers (scroll forward toward camera as pos_cm increases)
     int phase = (s.pos_cm / 20) % 10; // 0..9
     for (int k = 0; k < 5; ++k) {
-        // z goes from far (0.12) to near (1.0)
-        int t = k * 10 + (10 - phase); // 1..50
+        int t = k * 10 + phase; // 0..49, increases with pos_cm
         int y = horizon_y + (t * t * (bottom_y - horizon_y)) / 2500;
         if (y <= horizon_y || y > bottom_y) continue;
         int pct = ((y - horizon_y) * 100) / (bottom_y - horizon_y);

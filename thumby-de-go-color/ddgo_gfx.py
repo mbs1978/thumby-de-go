@@ -204,10 +204,10 @@ def _draw_track_scene(fb, st, pal):
             col = rgb565(92, 92, 98) if pct > 55 else rgb565(68, 70, 78)
         fb.hline(max(0, cx - hw), y, min(W, hw * 2), col)
 
-    # Scrolling perspective sleepers
+    # Scrolling perspective sleepers (forward toward camera as pos_cm increases)
     phase = (st.pos_cm // 20) % 10
     for k in range(8):
-        t = k * 10 + (10 - phase)
+        t = k * 10 + phase
         y = horizon_y + (t * t * (bottom_y - horizon_y)) // 6400
         if y <= horizon_y or y > bottom_y:
             continue
@@ -222,10 +222,10 @@ def _draw_track_scene(fb, st, pal):
     fb.line(110, 12, vp_x + 3, horizon_y - 9, pal["pole"])
     fb.line(64, 12, vp_x, horizon_y - 10, pal["pole"])
 
-    # Catenary gantry poles (scrolling)
+    # Catenary gantry poles (scrolling forward toward camera)
     p_phase = (st.pos_cm // 80) % 25
     for k in range(3):
-        t = k * 25 + (25 - p_phase)
+        t = k * 25 + p_phase
         if t <= 2 or t > 75:
             continue
         y = horizon_y + (t * t * (bottom_y - horizon_y)) // 5625
@@ -337,9 +337,10 @@ def _draw_track_scene(fb, st, pal):
         and st.next_limit_kmh < st.active_limit_kmh
         and st.blink_ms < 650
     ):
-        fb.fill_rect(92, 15, 32, 10, COL_RED)
-        fb.fill_rect(94, 17, 28, 6, COL_WHITE)
-        _text_center(fb, 108, 18, "%dM<%d" % (st.next_limit_dist_m, st.next_limit_kmh), COL_RED)
+        lbl = ("%d<%d" % (st.next_limit_dist_m, st.next_limit_kmh)) if st.next_limit_dist_m >= 100 else ("%dM<%d" % (st.next_limit_dist_m, st.next_limit_kmh))
+        fb.fill_rect(86, 15, 39, 10, COL_RED)
+        fb.fill_rect(88, 17, 35, 6, COL_WHITE)
+        _text_center(fb, 105, 18, lbl, COL_RED)
 
     # Center status banner
     if st.banner and st.banner_ms > 0:

@@ -114,7 +114,7 @@ def _draw_mono_preview(canvas, st, scale=5):
             line(c0 + (2 + p0 * 19 // 100), y0, c1 + (2 + p1 * 19 // 100), y1)
         phase = (st.pos_cm // 20) % 10
         for k in range(5):
-            t = k * 10 + (10 - phase)
+            t = k * 10 + phase
             y = hy + (t * t * (by - hy)) // 2500
             if hy < y <= by and k % 2 == 0:
                 pct = (y - hy) * 100 // (by - hy)
