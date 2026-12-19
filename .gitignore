@@ -1,0 +1,16 @@
+# Build & test artifacts
+desktop-preview/out/
+**/__pycache__/
+*.pyc
+*.pyo
+*.ppm
+*.o
+*.elf
+*.bin
+*.uf2
+*.hex
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
