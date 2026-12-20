@@ -2,11 +2,16 @@
 # Runs alongside installed games from /Games/ThumbyDeGo/ThumbyDeGo.py
 # (no firmware flashing required!).
 #
+# Modes (LEFT/RIGHT on Title, A to start):
+#   SOLO  : Classic single-player Yamanote commuter run
+#   VS    : Head-to-head parallel-track race over Thumby Link cable!
+#   CO-OP : P1 (Driver) + P2 (Horn / Safety Call / EB Cord)!
+#
 # Controls (Two-Handle Mascon, interlocked):
 #   UP / DOWN     : Power notch (N <-> P5) [requires brake B0]
 #   RIGHT / LEFT  : Brake notch (B0 <-> B8 <-> EB) [auto-cuts power to N]
-#   A             : Horn (Keiteki) / Confirm
-#   B             : Cut power to N (or Pause when in N)
+#   A             : Horn (Keiteki) / Confirm [P2 owns horn in CO-OP]
+#   B             : Cut power to N (Pause in N) / Safety Call (P2 CO-OP)
 
 import sys
 
@@ -17,6 +22,7 @@ import gc
 import time
 import thumby
 import ddgo_sim as sim
+import ddgo_link as lnk
 
 d = thumby.display
 audio = thumby.audio
@@ -113,7 +119,7 @@ def _text_center(cx, y, s, c=1):
     d.drawText(s, cx - w // 2, y, c)
 
 
-def _draw_title(st):
+def _draw_title(st, mp_mode=0):
     d.fill(0)
     d.drawLine(0, 39, 30, 21, 1)
     d.drawLine(71, 39, 42, 21, 1)
@@ -124,20 +130,39 @@ def _draw_title(st):
 
     d.drawFilledRectangle(2, 2, 68, 9, 1)
     _text_center(36, 4, "THUMBY DE GO", 0)
-    _text_center(36, 13, "YAMANOTE 72X40", 1)
+
+    # Compact 3-mode selector pill
+    mlbl = "<%s>" % ("SOLO" if mp_mode == 0 else ("VS" if mp_mode == 1 else "COOP"))
+    d.drawFilledRectangle(16, 14, 40, 7, 0)
+    d.drawRectangle(16, 14, 40, 7, 1)
+    _text_center(36, 15, mlbl, 1)
 
     if st.blink_ms < 650:
         d.drawFilledRectangle(12, 28, 48, 8, 0)
         d.drawRectangle(12, 28, 48, 8, 1)
-        _text_center(36, 30, "A: DEPART!", 1)
+        _text_center(36, 30, "A: GO!" if mp_mode == 0 else "A: LINK!", 1)
 
 
-def _draw_track_view(st):
+def _draw_lobby(mp_mode, is_host, connected):
+    d.fill(0)
+    d.drawFilledRectangle(0, 0, 72, 8, 1)
+    _text_center(36, 1, "VS RACE" if mp_mode == lnk.MP_VS else "CO-OP 2P", 0)
+    if connected:
+        _text_center(36, 13, "LINKED!", 1)
+        role = "P1 HOST" if is_host else "P2 JOIN"
+        _text_center(36, 21, role, 1)
+        _text_center(36, 31, "A:START" if is_host else "WAIT P1", 1)
+    else:
+        _text_center(36, 12, "PLUG LINK", 1)
+        _text_center(36, 20, "A:AS HOST", 1)
+        _text_center(36, 31, "B: CANCEL", 1)
+
+
+def _draw_track_view(st, rival=None):
     hy = 14
     by = 31
     vp_x = 36 + st.visual_curve_x10 // 28
 
-    # Sparse outlined skyline so rails & HUD stay sharp
     for i in range(12):
         bx = i * 6
         bh = _SKY_H[i]
@@ -147,11 +172,10 @@ def _draw_track_view(st):
         d.drawLine(bx + 4, top, bx + 4, hy, 1)
     d.drawLine(0, hy, 71, hy, 1)
 
-    # Overhead catenary wires
     d.drawLine(18, 8, vp_x - 1, hy - 3, 1)
     d.drawLine(54, 8, vp_x + 1, hy - 3, 1)
 
-    # Perspective sleepers & catenary poles (scroll forward toward camera)
+    # Perspective sleepers (scroll forward toward camera)
     phase = (st.pos_cm // 20) % 10
     for k in range(5):
         t = k * 10 + phase
@@ -172,7 +196,6 @@ def _draw_track_view(st):
             if pct > 30:
                 d.drawLine(px_l, y - ph, px_r, y - ph, 1)
 
-    # Two steel rails
     for seg in range(6):
         y0 = hy + (seg * (by - hy)) // 6
         y1 = hy + ((seg + 1) * (by - hy)) // 6
@@ -185,7 +208,24 @@ def _draw_track_view(st):
         d.drawLine(cx0 - hw0, y0, cx1 - hw1, y1, 1)
         d.drawLine(cx0 + hw0, y0, cx1 + hw1, y1, 1)
 
-    # Approaching station platform & 0m stop board
+    # Adjacent right parallel track + rival train (VS Mode!)
+    if rival is not None:
+        d.drawLine(vp_x + 7, hy, 64, by, 1)
+        d.drawLine(vp_x + 11, hy, 70, by, 1)
+        rel_m = (rival["pos_cm"] - st.pos_cm) // 100
+        if -12 <= rel_m <= 160:
+            near = 100 - max(0, min(100, (rel_m * 100) // 160))
+            if rel_m < 0:
+                near = 100
+            ty = hy + 2 + (near * (by - hy - 2)) // 100
+            tx = vp_x + 9 + ((62 - (vp_x + 9)) * near) // 100
+            tw = max(3, 2 + (near * 9) // 100)
+            th = max(4, 3 + (near * 10) // 100)
+            d.drawFilledRectangle(tx - tw // 2, ty - th, tw, th, 1)
+            if tw >= 6 and th >= 6:
+                d.drawFilledRectangle(tx - tw // 2 + 1, ty - th + 1, tw - 2, 2, 0)
+        d.drawText(("R+%d" % rel_m) if rel_m >= 0 else ("R%d" % rel_m), 43, 9, 1)
+
     leg = st.leg()
     rem_m = st.dist_rem_m()
     if -15 <= rem_m <= 220:
@@ -204,9 +244,8 @@ def _draw_track_view(st):
             d.drawFilledRectangle(mx - 2, sy - 4, 5, 5, 1)
             d.setPixel(mx, sy - 2, 0)
 
-    # Upcoming signal mast (right)
     sig_idx = st.next_signal_idx()
-    if sig_idx >= 0:
+    if sig_idx >= 0 and rival is None:
         sd = st.next_signal_dist_m()
         if 0 <= sd <= 240:
             sp = ((240 - sd) * 100) // 240
@@ -226,7 +265,6 @@ def _draw_track_view(st):
             else:
                 d.setPixel(sx, sy - 3, 1)
 
-    # Upcoming whistle sign "X" (left)
     if -15 <= st.active_whistle_dist_m <= 120:
         wp = max(0, min(100, ((120 - st.active_whistle_dist_m) * 100) // 120))
         wx = 12 - wp // 16
@@ -237,16 +275,15 @@ def _draw_track_view(st):
         if st.active_whistle_dist_m <= 65 and st.blink_ms < 500:
             d.drawText("HRN", 2, 10, 1)
 
-    # Upcoming lower speed limit warning
     if (
         0 <= st.next_limit_dist_m <= 180
         and st.next_limit_kmh < st.active_limit_kmh
         and st.blink_ms < 600
+        and rival is None
     ):
         d.drawFilledRectangle(54, 9, 17, 7, 1)
         d.drawText("<%d" % st.next_limit_kmh, 56, 10, 0)
 
-    # Center banner
     if st.banner and st.banner_ms > 0:
         if not st.banner_bad or st.blink_ms < 700:
             bw = len(st.banner) * 4 + 3
@@ -259,8 +296,7 @@ def _draw_track_view(st):
         _text_center(36, 20, "ATS!", 0)
 
 
-def _draw_hud(st):
-    # Top bar (y=0..7)
+def _draw_hud(st, conductor_view=False):
     d.drawFilledRectangle(0, 0, 72, 8, 0)
     d.drawLine(0, 7, 71, 7, 1)
 
@@ -293,9 +329,12 @@ def _draw_hud(st):
     tl = max(0, (st.time_left_ms + 999) // 1000)
     d.drawText("%02dS" % tl, 59, 1, 1)
 
-    # Bottom bar (y=32..39)
     d.drawFilledRectangle(0, 32, 72, 8, 0)
     d.drawLine(0, 32, 71, 32, 1)
+
+    if conductor_view:
+        _text_center(36, 34, "P2 A:HRN B:CAL", 1)
+        return
 
     rem_cm = st.dist_rem_cm()
     if -10000 < rem_cm < 10000:
@@ -318,7 +357,7 @@ def _draw_hud(st):
         d.drawText(leg["to"][:6], 47, 34, 1)
 
 
-def _draw_result(st):
+def _draw_result(st, rival=None):
     d.fill(0)
     r = st.last_result
     grades = ("EXCELLENT!", "GREAT!", "GOOD", "OK", "OFF STOP", "OVERRUN!")
@@ -329,7 +368,10 @@ def _draw_result(st):
     sign = "-" if r["offset_cm"] < 0 else "+"
     _text_center(36, 17, "POS %s%d.%dM" % (sign, ac // 100, (ac % 100) // 10), 1)
     _text_center(36, 24, "TIM %+dS %+dS" % (r["time_diff_s"], r["stop_bonus_s"] + r["time_bonus_s"]), 1)
-    if st.mode_timer_ms <= 0 and st.blink_ms < 650:
+    if rival is not None and rival.get("finished"):
+        v = "WIN!" if st.score > rival["score"] else ("LOSE" if st.score < rival["score"] else "TIE!")
+        _text_center(36, 33, "%s %d" % (v, rival["score"]), 1)
+    elif st.mode_timer_ms <= 0 and st.blink_ms < 650:
         _text_center(36, 33, "A: NEXT", 1)
     else:
         _text_center(36, 33, "SCR %d" % st.score, 1)
@@ -346,17 +388,17 @@ def _draw_end(st):
         _text_center(36, 31, "A: RETRY", 1)
 
 
-def render(st):
+def render(st, mp_mode=0, rival=None, conductor_view=False):
     if st.mode == sim.MODE_TITLE:
-        _draw_title(st)
+        _draw_title(st, mp_mode=mp_mode)
     elif st.mode == sim.MODE_RESULT:
-        _draw_result(st)
+        _draw_result(st, rival=rival)
     elif st.mode in (sim.MODE_GAMEOVER, sim.MODE_CLEAR):
         _draw_end(st)
     else:
         d.fill(0)
-        _draw_track_view(st)
-        _draw_hud(st)
+        _draw_track_view(st, rival=rival)
+        _draw_hud(st, conductor_view=conductor_view)
         if st.mode == sim.MODE_PAUSED:
             d.drawFilledRectangle(14, 15, 44, 11, 0)
             d.drawRectangle(14, 15, 44, 11, 1)
@@ -367,6 +409,19 @@ def main():
     gc.collect()
     state = sim.GameState()
     seq = PiezoSeq()
+    link = lnk.ThumbyLinkTransport(thumby.link) if hasattr(thumby, "link") else None
+
+    mp_mode = lnk.MP_SOLO
+    in_lobby = False
+    is_host = False
+    rival = None
+    guest_horn_held = False
+    p_horn_edge = False
+    p_alert = False
+    p_eb = False
+    p_conf = False
+    tx_div = 0
+
     last_ms = time.ticks_ms()
     accum_ms = 0
 
@@ -378,21 +433,183 @@ def main():
         last_ms = now
         accum_ms += dt
 
-        if accum_ms >= sim.FIXED_DT_MS:
-            accum_ms -= sim.FIXED_DT_MS
-            state.step(
-                up=thumby.buttonU.justPressed(),
-                down=thumby.buttonD.justPressed(),
-                left=thumby.buttonL.justPressed(),
-                right=thumby.buttonR.justPressed(),
-                a=thumby.buttonA.justPressed(),
-                b=thumby.buttonB.justPressed(),
-                horn_held=thumby.buttonA.pressed(),
-                dt_ms=sim.FIXED_DT_MS,
-            )
-            seq.update(state.events, thumby.buttonA.pressed(), state.mode, sim.FIXED_DT_MS)
-            render(state)
+        if accum_ms < sim.FIXED_DT_MS:
+            continue
+        accum_ms -= sim.FIXED_DT_MS
+
+        j_up = thumby.buttonU.justPressed()
+        j_down = thumby.buttonD.justPressed()
+        j_left = thumby.buttonL.justPressed()
+        j_right = thumby.buttonR.justPressed()
+        j_a = thumby.buttonA.justPressed()
+        j_b = thumby.buttonB.justPressed()
+        h_a = thumby.buttonA.pressed()
+
+        # Title mode selector
+        if state.mode == sim.MODE_TITLE and not in_lobby:
+            if j_left:
+                mp_mode = (mp_mode - 1) % 3
+                seq.update(sim.EVT_NOTCH, False, state.mode, sim.FIXED_DT_MS)
+            elif j_right:
+                mp_mode = (mp_mode + 1) % 3
+                seq.update(sim.EVT_NOTCH, False, state.mode, sim.FIXED_DT_MS)
+            elif j_a:
+                if mp_mode == lnk.MP_SOLO:
+                    state.horn_disabled = False
+                    rival = None
+                    state.start_new_run()
+                elif link is not None:
+                    in_lobby = True
+                    is_host = False
+                    link.start()
+            state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
+            render(state, mp_mode=mp_mode)
             d.update()
+            continue
+
+        # Half-duplex Link Lobby (press A on P1 device to act as Host!)
+        if in_lobby:
+            state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
+            if j_b:
+                link.stop()
+                in_lobby = False
+                is_host = False
+                continue
+            if j_a and not link.connected():
+                is_host = True
+
+            tx_div += 1
+            if is_host and (tx_div % 2 == 0):
+                go_now = link.connected() and j_a
+                link.send(lnk.pack_lobby(mp_mode, 0, go_now, True, 0))
+                if go_now:
+                    in_lobby = False
+                    state.horn_disabled = (mp_mode == lnk.MP_COOP)
+                    rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
+                    state.start_new_run()
+                    continue
+
+            pkt = link.poll()
+            if pkt is not None and pkt[1] == lnk.PKT_LOBBY:
+                info = lnk.unpack_lobby(pkt)
+                if not is_host:
+                    mp_mode = info["mp_mode"]
+                    link.send(lnk.pack_lobby(mp_mode, 0, False, True, 0))
+                    if info["go"]:
+                        in_lobby = False
+                        state.horn_disabled = False
+                        rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
+                        state.start_new_run()
+                        continue
+
+            _draw_lobby(mp_mode, is_host, link.connected())
+            d.update()
+            continue
+
+        # Co-op Guest (P2 Conductor / Horn)
+        if mp_mode == lnk.MP_COOP and not is_host:
+            pkt = link.poll()
+            ev = 0
+            if pkt is not None and pkt[1] == lnk.PKT_COOP_HOST:
+                h = lnk.unpack_coop_host(pkt)
+                state.pos_cm = h["pos_cm"]
+                state.speed_cms = h["speed_cms"]
+                state.leg_elapsed_ms = h["elapsed_s"] * 1000
+                state.score = h["score"]
+                state.time_left_ms = h["time_left_s"] * 1000
+                state.power = h["power"]
+                state.brake = h["brake"]
+                state.ats_active = h["ats"]
+                state.mode = h["mode"]
+                state.leg_idx = h["leg_idx"]
+                state._update_track_context()
+                guest_horn_held = h["horn_on"]
+                ev = h["events_lo"]
+                link.send(lnk.pack_coop_guest(j_a, h_a, (j_b or j_up), j_right, j_a))
+            state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
+            seq.update(ev, (h_a or guest_horn_held), state.mode, sim.FIXED_DT_MS)
+            render(state, mp_mode=mp_mode, conductor_view=True)
+            d.update()
+            continue
+
+        # Host (SOLO, VS RACE, or CO-OP P1 Driver)
+        if mp_mode == lnk.MP_COOP and is_host:
+            pkt = link.poll()
+            if pkt is not None and pkt[1] == lnk.PKT_COOP_GUEST:
+                g = lnk.unpack_coop_guest(pkt)
+                if g["horn_pressed"]:
+                    p_horn_edge = True
+                if g["alert_pressed"]:
+                    p_alert = True
+                if g["eb_pressed"]:
+                    p_eb = True
+                if g["confirm_pressed"]:
+                    p_conf = True
+                guest_horn_held = g["horn_held"]
+
+        conf_a = j_a or (mp_mode == lnk.MP_COOP and is_host and p_conf)
+        if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR):
+            p_conf = False
+
+        state.step(
+            up=j_up,
+            down=j_down,
+            left=j_left,
+            right=j_right,
+            a=conf_a if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR) else j_a,
+            b=j_b,
+            r=p_eb,
+            horn_held=(guest_horn_held if mp_mode == lnk.MP_COOP else h_a),
+            dt_ms=sim.FIXED_DT_MS,
+        )
+
+        if mp_mode == lnk.MP_COOP and is_host and state.mode == sim.MODE_DRIVING:
+            if p_horn_edge:
+                state.trigger_horn()
+            if p_alert:
+                state.trigger_safety_call()
+            p_horn_edge = False
+            p_alert = False
+            p_eb = False
+        elif mp_mode == lnk.MP_COOP and is_host:
+            p_horn_edge = False
+            p_alert = False
+            p_eb = False
+
+        tx_div += 1
+        if mp_mode == lnk.MP_VS and link is not None:
+            fin = state.mode in (sim.MODE_RESULT, sim.MODE_CLEAR)
+            if is_host and (tx_div % 2 == 0):
+                link.send(lnk.pack_vs_state(
+                    state.pos_cm, state.speed_kmh(), state.score, state.leg_idx,
+                    state.mode, h_a, fin, state.brake == sim.MAX_BRAKE,
+                    state.last_result["offset_cm"] if fin else 0,
+                    max(0, (state.time_left_ms + 999) // 1000),
+                ))
+            pkt = link.poll()
+            if pkt is not None and pkt[1] == lnk.PKT_VS_STATE:
+                rival = lnk.unpack_vs_state(pkt)
+                if not is_host:
+                    link.send(lnk.pack_vs_state(
+                        state.pos_cm, state.speed_kmh(), state.score, state.leg_idx,
+                        state.mode, h_a, fin, state.brake == sim.MAX_BRAKE,
+                        state.last_result["offset_cm"] if fin else 0,
+                        max(0, (state.time_left_ms + 999) // 1000),
+                    ))
+        elif mp_mode == lnk.MP_COOP and is_host and link is not None and (tx_div % 2 == 0):
+            si = state.next_signal_idx()
+            sw = (si >= 0 and 0 <= state.next_signal_dist_m() <= 220 and state.signal_aspect[si] in (sim.SIG_YELLOW, sim.SIG_RED))
+            wh = (state.active_whistle_dist_m != -999 and state.active_whistle_dist_m <= 65)
+            link.send(lnk.pack_coop_host(
+                state.pos_cm, state.speed_cms, state.leg_elapsed_ms // 1000,
+                state.score, max(0, (state.time_left_ms + 999) // 1000),
+                state.power, state.brake, state.ats_active, state.mode, state.leg_idx,
+                1 if sw else 0, wh, guest_horn_held, state.events & 0xFF,
+            ))
+
+        seq.update(state.events, (guest_horn_held if mp_mode == lnk.MP_COOP else h_a), state.mode, sim.FIXED_DT_MS)
+        render(state, mp_mode=mp_mode, rival=rival)
+        d.update()
 
 
 main()

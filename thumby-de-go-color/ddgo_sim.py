@@ -145,6 +145,9 @@ class GameState:
         self.banner = None
         self.banner_ms = 0
         self.banner_bad = False
+        self.horn_disabled = False
+        self.last_alert_sig = -1
+        self.last_alert_lim = -1
 
         self.last_result = {
             "grade": GRADE_OK,
@@ -279,6 +282,8 @@ class GameState:
         self.departed = False
         self.joint_phase_cm = 0
         self.joint_pair_state = 0
+        self.last_alert_sig = -1
+        self.last_alert_lim = -1
 
         sigs = leg["signals"]
         for i in range(4):
@@ -290,6 +295,47 @@ class GameState:
         self._update_track_context()
         self._set_banner("DEPART!", 1300, False)
         self.events |= EVT_DEPART
+
+    def trigger_horn(self):
+        """Trigger Keiteki horn & whistle-zone check (used by P1 solo/VS or P2 in co-op)."""
+        self.events |= EVT_HORN
+        leg = self.leg()
+        pos_m = self.pos_cm // 100
+        for i, wm in enumerate(leg["whistles"]):
+            if not self.whistle_done[i] and not self.whistle_missed[i]:
+                if wm - 65 <= pos_m <= wm + 15:
+                    self.whistle_done[i] = True
+                    self.time_left_ms = min(99000, self.time_left_ms + 2000)
+                    self.score += 300
+                    self._set_banner("HORN OK!", 1100, False)
+                    self.events |= EVT_WHISTLE_OK
+                    return True
+        return False
+
+    def trigger_safety_call(self):
+        """Co-op P2 Conductor safety callout near caution/red signal or speed limit drop."""
+        sig_idx = self.next_signal_idx()
+        if sig_idx >= 0 and sig_idx != self.last_alert_sig:
+            sd = self.next_signal_dist_m()
+            if 0 <= sd <= 220 and self.signal_aspect[sig_idx] in (SIG_YELLOW, SIG_RED):
+                self.last_alert_sig = sig_idx
+                self.time_left_ms = min(99000, self.time_left_ms + 1000)
+                self.score += 150
+                self._set_banner("SAFE OK!", 1000, False)
+                self.events |= EVT_SIG_CLEAR
+                return True
+        if (
+            0 <= self.next_limit_dist_m <= 180
+            and self.next_limit_kmh < self.active_limit_kmh
+            and self.next_limit_kmh != self.last_alert_lim
+        ):
+            self.last_alert_lim = self.next_limit_kmh
+            self.time_left_ms = min(99000, self.time_left_ms + 1000)
+            self.score += 150
+            self._set_banner("LIM CALL!", 1000, False)
+            self.events |= EVT_SIG_CLEAR
+            return True
+        return False
 
     def _finish_leg(self, forced_overrun):
         leg = self.leg()
@@ -490,17 +536,11 @@ class GameState:
 
         leg = self.leg()
         if a:
-            self.events |= EVT_HORN
-            pos_m = self.pos_cm // 100
-            for i, wm in enumerate(leg["whistles"]):
-                if not self.whistle_done[i] and not self.whistle_missed[i]:
-                    if wm - 65 <= pos_m <= wm + 15:
-                        self.whistle_done[i] = True
-                        self.time_left_ms = min(99000, self.time_left_ms + 2000)
-                        self.score += 300
-                        self._set_banner("HORN OK!", 1100, False)
-                        self.events |= EVT_WHISTLE_OK
-                        break
+            if self.horn_disabled:
+                self._set_banner("P2 HORN!", 700, False)
+                self.events |= EVT_NOTCH
+            else:
+                self.trigger_horn()
 
         self.leg_elapsed_ms += dt_ms
 

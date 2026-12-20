@@ -182,7 +182,7 @@ def _draw_sky_and_city(fb, pal, horizon_y, vp_shift, top_y=12):
                     fb.pixel(bx + 4, wy, pal["win"])
 
 
-def _draw_track_scene(fb, st, pal):
+def _draw_track_scene(fb, st, pal, rival=None, role_hint=None):
     horizon_y = 42
     bottom_y = 81
     vp_shift = st.visual_curve_x10 // 16
@@ -331,6 +331,54 @@ def _draw_track_scene(fb, st, pal):
             fb.fill_rect(4, 15, 28, 8, COL_YEL)
             _text_center(fb, 18, 17, "HORN!", COL_BLACK)
 
+    # Adjacent parallel track + rival train (VS Race!)
+    if rival is not None:
+        # Parallel right-hand steel rails
+        for seg in range(8):
+            p0 = seg * 100 // 8
+            p1 = (seg + 1) * 100 // 8
+            y0 = horizon_y + (p0 * (bottom_y - horizon_y)) // 100
+            y1 = horizon_y + (p1 * (bottom_y - horizon_y)) // 100
+            cx0 = vp_x + 12 + ((108 - (vp_x + 12)) * p0) // 100
+            cx1 = vp_x + 12 + ((108 - (vp_x + 12)) * p1) // 100
+            hw0 = 1 + (p0 * 14) // 100
+            hw1 = 1 + (p1 * 14) // 100
+            fb.line(cx0 - hw0, y0, cx1 - hw1, y1, pal["rail"])
+            fb.line(cx0 + hw0, y0, cx1 + hw1, y1, pal["rail"])
+
+        rel_m = (rival["pos_cm"] - st.pos_cm) // 100
+        if -12 <= rel_m <= 180:
+            # 0 = far horizon, 100 = right beside cab
+            near = 100 - max(0, min(100, (rel_m * 100) // 180))
+            if rel_m < 0:
+                near = 100
+            ty = horizon_y + 2 + (near * (bottom_y - horizon_y - 3)) // 100
+            tx = vp_x + 12 + ((106 - (vp_x + 12)) * near) // 100
+            tw = max(4, 3 + (near * 24) // 100)
+            th = max(5, 4 + (near * 28) // 100)
+            x0 = tx - tw // 2
+            y0 = ty - th
+            # Stainless-steel rival E231 rear body + Yamanote green stripe
+            fb.fill_rect(x0, y0, tw, th, COL_BLACK)
+            fb.fill_rect(x0 + 1, y0 + 1, max(1, tw - 2), max(1, th - 2), rgb565(198, 206, 218))
+            win_h = max(1, th // 3)
+            fb.fill_rect(x0 + 2, y0 + 2, max(1, tw - 4), win_h, rgb565(24, 38, 56))
+            stripe_y = y0 + max(2, (th * 58) // 100)
+            fb.fill_rect(x0 + 1, stripe_y, max(1, tw - 2), max(1, th // 5), COL_YAMANOTE)
+            # Glowing red tail lights (extra bright on EB/braking!)
+            tail_col = COL_RED if (rival.get("eb_on") or st.blink_ms < 700) else rgb565(180, 30, 30)
+            fb.fill_rect(x0 + 2, ty - max(2, th // 5), 2, 2, tail_col)
+            fb.fill_rect(x0 + tw - 4, ty - max(2, th // 5), 2, 2, tail_col)
+            if rival.get("horn_on") and st.blink_ms < 500:
+                _circle_fill(fb, tx, max(14, y0 - 4), 2, COL_WHITE)
+
+        # Rival delta pill (top-left of cab window when clear of horn alert)
+        dtxt = ("+%dM" % rel_m) if rel_m >= 0 else ("%dM" % rel_m)
+        dcol = COL_RED if rel_m > 0 else COL_GREEN  # red if rival is ahead
+        fb.fill_rect(3, 15, 34, 9, COL_PANEL)
+        fb.rect(3, 15, 34, 9, dcol)
+        _text_center(fb, 20, 17, "R:%s" % dtxt, dcol)
+
     # Upcoming lower speed limit sign preview (top-right cab window)
     if (
         0 <= st.next_limit_dist_m <= 180
@@ -356,6 +404,9 @@ def _draw_track_scene(fb, st, pal):
         fb.fill_rect(42, 28, 44, 11, COL_RED)
         fb.rect(42, 28, 44, 11, COL_YEL)
         _text_center(fb, 64, 31, "ATS!", COL_WHITE)
+    elif role_hint and st.mode == sim.MODE_DRIVING:
+        fb.fill_rect(3, 25, 42, 8, COL_PANEL)
+        _text(fb, 5, 27, role_hint, COL_CYAN)
 
 
 def _draw_top_bar(fb, st, rtc_hm):
@@ -478,7 +529,71 @@ def _draw_cab_desk(fb, st):
         fb.fill_rect(30, 118, sf, 4, COL_BLUE)
 
 
-def _draw_title(fb, st, pal, rtc_hm):
+def _draw_conductor_desk(fb, st, horn_held, sig_warn, whistle_near):
+    """Co-op P2 Conductor / Horn console (bottom 46 px)."""
+    fb.fill_rect(0, 82, W, 46, COL_DESK)
+    fb.hline(0, 82, W, COL_DESK_HI)
+    fb.hline(0, 83, W, COL_BLACK)
+
+    # Top row inside desk: P1 live speed + notch + credit time
+    fb.fill_rect(3, 85, 122, 12, COL_PANEL)
+    fb.rect(3, 85, 122, 12, COL_DESK_HI)
+    _text(fb, 7, 89, "%02dKM" % st.speed_kmh(), COL_GREEN if not st.ats_active else COL_RED)
+    nstr = "EB" if st.brake == sim.MAX_BRAKE else ("B%d" % st.brake if st.brake > 0 else ("P%d" % st.power if st.power > 0 else "N"))
+    _text(fb, 34, 89, "P1:%s" % nstr, COL_CYAN)
+    rem_m = st.dist_rem_m()
+    _text(fb, 66, 89, "%dM" % rem_m, COL_WHITE)
+    tl_s = max(0, (st.time_left_ms + 999) // 1000)
+    _text(fb, 98, 89, "CR%02d" % tl_s, COL_YEL)
+
+    # Big interactive HORN button lamp (A/L)
+    horn_active = horn_held
+    horn_alert = whistle_near and st.blink_ms < 550
+    hbg = COL_YEL if (horn_active or horn_alert) else rgb565(48, 46, 32)
+    hfg = COL_BLACK if (horn_active or horn_alert) else COL_YEL
+    fb.fill_rect(4, 100, 58, 24, hbg)
+    fb.rect(4, 100, 58, 24, COL_WHITE if horn_active else COL_DESK_HI)
+    _text_center(fb, 33, 105, "A/L: HORN", hfg)
+    _text_center(fb, 33, 114, "BLOW NOW!" if whistle_near else "KEITEKI", hfg)
+
+    # Right side: CALL (B/UP) & E-BRAKE cord (R/RIGHT)
+    cbg = COL_CYAN if (sig_warn and st.blink_ms < 550) else rgb565(26, 46, 56)
+    cfg = COL_BLACK if (sig_warn and st.blink_ms < 550) else COL_CYAN
+    fb.fill_rect(66, 100, 58, 11, cbg)
+    fb.rect(66, 100, 58, 11, COL_DESK_HI)
+    _text_center(fb, 95, 103, "B/U: CALL", cfg)
+
+    eb_on = st.brake == sim.MAX_BRAKE
+    ebg = COL_RED if eb_on else rgb565(56, 26, 26)
+    efg = COL_WHITE if eb_on else COL_ORANGE
+    fb.fill_rect(66, 113, 58, 11, ebg)
+    fb.rect(66, 113, 58, 11, COL_DESK_HI)
+    _text_center(fb, 95, 116, "R: EB CORD", efg)
+
+
+def draw_lobby(fb, pal, mp_label, is_host, connected, rtc_hm="17:30"):
+    _draw_sky_and_city(fb, pal, 52, 0, top_y=0)
+    fb.fill_rect(0, 52, W, H - 52, pal["ground"])
+    fb.fill_rect(8, 14, 112, 22, COL_PANEL)
+    fb.fill_rect(8, 14, 112, 3, COL_YAMANOTE)
+    _text_center(fb, 64, 22, mp_label, COL_WHITE, scale=2)
+
+    fb.fill_rect(10, 50, 108, 44, COL_PANEL)
+    fb.rect(10, 50, 108, 44, COL_YAMANOTE if connected else COL_DESK_HI)
+    if connected:
+        role = "HOST (P1 DRIVER)" if is_host and mp_label == "CO-OP" else ("CLIENT (P2 HORN)" if mp_label == "CO-OP" else ("HOST (P1)" if is_host else "JOINED (P2)"))
+        _text_center(fb, 64, 59, "LINKED!", COL_GREEN)
+        _text_center(fb, 64, 71, role, COL_YEL)
+        _text_center(fb, 64, 82, "A: GO!" if is_host else "WAIT HOST...", COL_CYAN)
+    else:
+        _text_center(fb, 64, 59, "LINKING...", COL_YEL)
+        _text_center(fb, 64, 71, "PLUG USB-C", COL_WHITE)
+        _text_center(fb, 64, 81, "LINK CABLE", COL_WHITE)
+
+    _text_center(fb, 64, 109, "B: CANCEL  %s" % (rtc_hm or ""), COL_GRAY)
+
+
+def _draw_title(fb, st, pal, rtc_hm, mp_mode=0):
     # Full atmospheric cab horizon behind title (edge-to-edge)
     _draw_sky_and_city(fb, pal, 58, 0, top_y=0)
     fb.fill_rect(0, 58, W, H - 58, pal["ground"])
@@ -504,21 +619,28 @@ def _draw_title(fb, st, pal, rtc_hm):
 
     # Sky mode pill + live RTC time
     sky_lbl = sim.SKY_LABELS[st.sky_pref]
-    fb.fill_rect(14, 72, 100, 12, COL_PANEL)
-    fb.rect(14, 72, 100, 12, COL_DESK_HI)
-    _text_center(fb, 64, 76, "B:SKY %s %s" % (sky_lbl, rtc_hm or ""), COL_CYAN)
+    fb.fill_rect(14, 62, 100, 11, COL_PANEL)
+    fb.rect(14, 62, 100, 11, COL_DESK_HI)
+    _text_center(fb, 64, 65, "B:SKY %s %s" % (sky_lbl, rtc_hm or ""), COL_CYAN)
+
+    # 3-mode selector pill (SOLO / VS RACE / CO-OP)
+    modes = ("SOLO", "VS RACE", "CO-OP")
+    mlbl = "< %s >" % modes[mp_mode]
+    fb.fill_rect(18, 76, 92, 13, COL_PANEL)
+    fb.rect(18, 76, 92, 13, COL_YEL if mp_mode > 0 else COL_YAMANOTE)
+    _text_center(fb, 64, 80, mlbl, COL_YEL if mp_mode > 0 else COL_WHITE)
 
     # Controls hint
-    _text_center(fb, 64, 92, "U/D:PWR L/R:BRK", COL_WHITE)
-    _text_center(fb, 64, 100, "A/L:HORN  R:EB", COL_WHITE)
+    _text_center(fb, 64, 94, "L/R:MODE  U/D:PWR", COL_WHITE)
+    _text_center(fb, 64, 101, "A/L:HORN  R:EB", COL_WHITE)
 
     if st.blink_ms < 650:
-        fb.fill_rect(22, 109, 84, 13, COL_YAMANOTE)
-        fb.rect(22, 109, 84, 13, COL_WHITE)
-        _text_center(fb, 64, 113, "A: DEPART!", COL_BLACK)
+        fb.fill_rect(22, 110, 84, 13, COL_YAMANOTE)
+        fb.rect(22, 110, 84, 13, COL_WHITE)
+        _text_center(fb, 64, 114, "A: DEPART!" if mp_mode == 0 else "A: LINK 2P!", COL_BLACK)
 
 
-def _draw_result(fb, st):
+def _draw_result(fb, st, rival=None):
     fb.fill_rect(0, 0, W, H, COL_PANEL)
     r = st.last_result
     leg = st.leg()
@@ -559,7 +681,15 @@ def _draw_result(fb, st):
     fb.hline(10, 102, 108, COL_DESK_HI)
     _text_center(fb, 64, 107, "TOTAL %d" % st.score, COL_WHITE)
 
-    if st.mode_timer_ms <= 0 and st.blink_ms < 650:
+    if rival is not None:
+        if rival.get("finished"):
+            rsc = rival["score"]
+            verdict = "YOU WIN!" if st.score > rsc else ("YOU LOSE" if st.score < rsc else "TIE!")
+            vcol = COL_GREEN if st.score > rsc else (COL_RED if st.score < rsc else COL_YEL)
+            _text_center(fb, 64, 115, "%s (P2:%d)" % (verdict, rsc), vcol)
+        else:
+            _text_center(fb, 64, 115, "P2 RACING... %dM" % ((st.leg()["length_cm"] - rival["pos_cm"]) // 100), COL_CYAN)
+    elif st.mode_timer_ms <= 0 and st.blink_ms < 650:
         _text_center(fb, 64, 117, "A: NEXT STATION", COL_YAMANOTE)
 
 
@@ -586,20 +716,23 @@ def _draw_gameover_or_clear(fb, st):
         _text_center(fb, 64, 112, "A: PLAY AGAIN", COL_YEL)
 
 
-def render(fb, st, rtc_hour=17, rtc_hm="17:30"):
+def render(fb, st, rtc_hour=17, rtc_hm="17:30", mp_mode=0, rival=None, conductor_view=False, horn_held=False, sig_warn=False, whistle_near=False, role_hint=None):
     pal_id = resolve_palette_id(st.sky_pref, rtc_hour)
     pal = PALETTES[pal_id]
 
     if st.mode == sim.MODE_TITLE:
-        _draw_title(fb, st, pal, rtc_hm)
+        _draw_title(fb, st, pal, rtc_hm, mp_mode=mp_mode)
     elif st.mode == sim.MODE_RESULT:
-        _draw_result(fb, st)
+        _draw_result(fb, st, rival=rival)
     elif st.mode in (sim.MODE_GAMEOVER, sim.MODE_CLEAR):
         _draw_gameover_or_clear(fb, st)
     else:
-        _draw_track_scene(fb, st, pal)
+        _draw_track_scene(fb, st, pal, rival=rival, role_hint=role_hint)
         _draw_top_bar(fb, st, rtc_hm)
-        _draw_cab_desk(fb, st)
+        if conductor_view:
+            _draw_conductor_desk(fb, st, horn_held, sig_warn, whistle_near)
+        else:
+            _draw_cab_desk(fb, st)
         if st.mode == sim.MODE_PAUSED:
             fb.fill_rect(28, 44, 72, 26, COL_PANEL)
             fb.rect(28, 44, 72, 26, COL_WHITE)

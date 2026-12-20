@@ -10,6 +10,21 @@ A dual-native **PS1 *Densha de GO!***–style commuter train simulator built for
 
 ---
 
+## Modes (Solo & 2-Player USB Link!)
+
+On **both** `Thumby De Go` (MicroPython) and `Thumby De Go Color`, use **`LEFT` / `RIGHT`** on the title screen to switch modes:
+
+1. **`SOLO`** — Classic single-player Yamanote commuter run.
+2. **`VS RACE`** — Connect two matching handhelds via USB link cable and race head-to-head on **parallel tracks**! You'll see your rival's train rushing ahead/beside you (with a live `R:+/-m` delta badge), and finish screens show **`YOU WIN!` / `YOU LOSE` / `TIE!`**.
+3. **`CO-OP`** — Two-player train crew!
+   - **P1 (Host — Driver):** Controls Power (`UP/DOWN`) and Brake (`LEFT/RIGHT`, `R` EB). *Horn is handed off to P2!*
+   - **P2 (Client — Conductor):** Sees the live cab view + Conductor Console:
+     - **`A` / `L`** — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
+     - **`B` / `UP`** — **Safety Call** (scores **`SAFE OK! +1s +150`** near Yellow/Red signals or lower speed limits!)
+     - **`R` / `RIGHT`** — **Emergency Brake Pull Cord** (engages `EB`!)
+
+> **Link pairing tip:** On **Thumby Color**, `engine_link` auto-assigns Host/Client as soon as the USB-C link cable connects—Host presses **`A`** to launch. On **Original Thumby** (half-duplex `thumby.link`), press **`A`** on the device you want as **P1 Host** (the other auto-joins as **P2**).
+
 ## Controls (Authentic Two-Handle Mascon, Interlocked)
 
 Applying brake (`B1`–`EB`) automatically cuts power to `N`. Raising power requires brake released (`B0`).
@@ -54,7 +69,7 @@ Runs right alongside your other games inside the Thumby launcher menu without re
 
 ```bash
 mpremote connect /dev/ttyACM0 fs mkdir :/Games/ThumbyDeGo
-mpremote connect /dev/ttyACM0 fs cp thumby-de-go-mpy/ThumbyDeGo.py :/Games/ThumbyDeGo/ThumbyDeGo.py + fs cp thumby-de-go-mpy/ddgo_sim.py :/Games/ThumbyDeGo/ddgo_sim.py
+mpremote connect /dev/ttyACM0 fs cp thumby-de-go-mpy/ThumbyDeGo.py :/Games/ThumbyDeGo/ThumbyDeGo.py + fs cp thumby-de-go-mpy/ddgo_sim.py :/Games/ThumbyDeGo/ddgo_sim.py + fs cp thumby-de-go-mpy/ddgo_link.py :/Games/ThumbyDeGo/ddgo_link.py
 ```
 
 Power-cycle your Thumby and launch **ThumbyDeGo** from the menu. *(You can also upload these two files using the Thumby web code editor.)*
@@ -73,7 +88,7 @@ Power-cycle your Thumby and launch **ThumbyDeGo** from the menu. *(You can also 
 2. Copy the contents of `thumby-de-go-color/` into `/Games/ThumbyDeGoColor/` using `mpremote`, Thonny IDE, or the Thumby Color web code editor:
    ```bash
    mpremote connect /dev/ttyACM1 fs mkdir :/Games/ThumbyDeGoColor
-   mpremote connect /dev/ttyACM1 fs cp thumby-de-go-color/main.py :/Games/ThumbyDeGoColor/main.py + fs cp thumby-de-go-color/ddgo_sim.py :/Games/ThumbyDeGoColor/ddgo_sim.py + fs cp thumby-de-go-color/ddgo_gfx.py :/Games/ThumbyDeGoColor/ddgo_gfx.py + fs cp thumby-de-go-color/ddgo_audio.py :/Games/ThumbyDeGoColor/ddgo_audio.py + fs cp thumby-de-go-color/manifest.ini :/Games/ThumbyDeGoColor/manifest.ini
+   mpremote connect /dev/ttyACM1 fs cp thumby-de-go-color/main.py :/Games/ThumbyDeGoColor/main.py + fs cp thumby-de-go-color/ddgo_sim.py :/Games/ThumbyDeGoColor/ddgo_sim.py + fs cp thumby-de-go-color/ddgo_gfx.py :/Games/ThumbyDeGoColor/ddgo_gfx.py + fs cp thumby-de-go-color/ddgo_audio.py :/Games/ThumbyDeGoColor/ddgo_audio.py + fs cp thumby-de-go-color/ddgo_link.py :/Games/ThumbyDeGoColor/ddgo_link.py + fs cp thumby-de-go-color/manifest.ini :/Games/ThumbyDeGoColor/manifest.ini + fs cp thumby-de-go-color/icon.bmp :/Games/ThumbyDeGoColor/icon.bmp
    ```
 3. Launch **ThumbyDeGoColor** from the Thumby Color menu!
    - **Internal RTC:** On startup, the sky automatically switches between **Morning**, **Day**, **Sunset/Dusk**, and **Night** (with lit skyline windows, crescent moon, and headlight cone). Press **`B`** on the title screen to cycle `AUTO / MORN / DAY / DUSK / NIGHT`.
