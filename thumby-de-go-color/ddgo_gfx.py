@@ -553,22 +553,22 @@ def _draw_conductor_desk(fb, st, horn_held, sig_warn, whistle_near):
     hfg = COL_BLACK if (horn_active or horn_alert) else COL_YEL
     fb.fill_rect(4, 100, 58, 24, hbg)
     fb.rect(4, 100, 58, 24, COL_WHITE if horn_active else COL_DESK_HI)
-    _text_center(fb, 33, 105, "A/L: HORN", hfg)
+    _text_center(fb, 33, 105, "A: HORN", hfg)
     _text_center(fb, 33, 114, "BLOW NOW!" if whistle_near else "KEITEKI", hfg)
 
-    # Right side: CALL (B/UP) & E-BRAKE cord (R/RIGHT)
+    # Right side: CALL (B) & E-BRAKE cord (DOWN)
     cbg = COL_CYAN if (sig_warn and st.blink_ms < 550) else rgb565(26, 46, 56)
     cfg = COL_BLACK if (sig_warn and st.blink_ms < 550) else COL_CYAN
     fb.fill_rect(66, 100, 58, 11, cbg)
     fb.rect(66, 100, 58, 11, COL_DESK_HI)
-    _text_center(fb, 95, 103, "B/U: CALL", cfg)
+    _text_center(fb, 95, 103, "B: CALL", cfg)
 
     eb_on = st.brake == sim.MAX_BRAKE
     ebg = COL_RED if eb_on else rgb565(56, 26, 26)
     efg = COL_WHITE if eb_on else COL_ORANGE
     fb.fill_rect(66, 113, 58, 11, ebg)
     fb.rect(66, 113, 58, 11, COL_DESK_HI)
-    _text_center(fb, 95, 116, "R: EB CORD", efg)
+    _text_center(fb, 95, 116, "DN: EB CORD", efg)
 
 
 def draw_lobby(fb, pal, mp_label, is_host, connected, rtc_hm="17:30"):
@@ -631,8 +631,8 @@ def _draw_title(fb, st, pal, rtc_hm, mp_mode=0):
     _text_center(fb, 64, 80, mlbl, COL_YEL if mp_mode > 0 else COL_WHITE)
 
     # Controls hint
-    _text_center(fb, 64, 94, "L/R:MODE  U/D:PWR", COL_WHITE)
-    _text_center(fb, 64, 101, "A/L:HORN  R:EB", COL_WHITE)
+    _text_center(fb, 64, 94, "U/D:BRK LB/RB:PWR", COL_WHITE)
+    _text_center(fb, 64, 101, "A:HORN  B:N/SKY", COL_WHITE)
 
     if st.blink_ms < 650:
         fb.fill_rect(22, 110, 84, 13, COL_YAMANOTE)

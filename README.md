@@ -19,9 +19,9 @@ On **both** `Thumby De Go` (MicroPython) and `Thumby De Go Color`, use **`LEFT` 
 3. **`CO-OP`** — Two-player train crew!
    - **P1 (Host — Driver):** Controls Power (`UP/DOWN`) and Brake (`LEFT/RIGHT`, `R` EB). *Horn is handed off to P2!*
    - **P2 (Client — Conductor):** Sees the live cab view + Conductor Console:
-     - **`A` / `L`** — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
-     - **`B` / `UP`** — **Safety Call** (scores **`SAFE OK! +1s +150`** near Yellow/Red signals or lower speed limits!)
-     - **`R` / `RIGHT`** — **Emergency Brake Pull Cord** (engages `EB`!)
+     - **`A`** — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
+     - **`B`** (`B`/`UP` on Original Thumby) — **Safety Call** (scores **`SAFE OK! +1s +150`** near Yellow/Red signals or lower speed limits!)
+     - **`DOWN`** (`RIGHT` on Original Thumby) — **Emergency Brake Pull Cord** (engages `EB`!)
 
 > **Link pairing tip:** On **Thumby Color**, `engine_link` auto-assigns Host/Client as soon as the USB-C link cable connects—Host presses **`A`** to launch. On **Original Thumby** (half-duplex `thumby.link`), press **`A`** on the device you want as **P1 Host** (the other auto-joins as **P2**).
 
@@ -31,11 +31,12 @@ Applying brake (`B1`–`EB`) automatically cuts power to `N`. Raising power requ
 
 | Action | Original Thumby (6 buttons) | Thumby Color (9 buttons) | Desktop Preview |
 |---|---|---|---|
-| Power Notch (`N` ↔ `P5`) | `UP` / `DOWN` | `UP` / `DOWN` | `Up` / `Down` |
-| Brake Notch (`B0` ↔ `B8` ↔ `EB`) | `RIGHT` / `LEFT` | `RIGHT` / `LEFT` | `Right` / `Left` |
-| Horn (*Keiteki*) / Confirm | `A` | `A` or `L` shoulder | `A` / `Space` / `Enter` |
+| Power Notch (`N` ↔ `P5`) | `UP` / `DOWN` | `RB` (Up) / `LB` (Down) | `Up` / `Down` |
+| Brake Notch (`B0` ↔ `B8` ↔ `EB`) | `RIGHT` / `LEFT` | `DOWN` (Apply) / `UP` (Release) | `Right` / `Left` |
+| `LEFT` / `RIGHT` (D-pad) | Brake notch | Mode select on Title *(unused while driving)* | — |
+| Horn (*Keiteki*) / Confirm | `A` | `A` | `A` / `Space` / `Enter` |
 | Quick Cut to `N` / Pause / Sky | `B` (cuts to `N`, or Pause in `N`) | `B` (cuts to `N`; on title cycles RTC sky) | `B` / `N` |
-| Emergency Brake (`EB`) toggle | Right to `B8` → `EB` | `R` shoulder bumper | `R` |
+| Emergency Brake (`EB`) | Right to `B8` → `EB` | Down past `B8` → `EB` | `R` |
 | Pause / Resume | `B` (when in `N`) | `MENU` button | `P` / `Esc` |
 
 ---
