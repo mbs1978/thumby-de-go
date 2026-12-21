@@ -35,15 +35,15 @@ d.setFPS(20)
 
 _SKY_H = (2, 4, 3, 5, 2, 5, 3, 4, 2, 4, 3, 2)
 
-# Non-blocking piezo tone sequencer: (freq_hz, duration_ms)
-_SEQ_DEPART = ((523, 90), (659, 90), (784, 90), (1047, 160))
-_SEQ_GREAT = ((659, 80), (784, 80), (1047, 180))
-_SEQ_OK = ((523, 80), (659, 120))
-_SEQ_PEN = ((190, 140), (140, 160))
-_SEQ_ATS = ((1320, 60), (880, 60))
-_SEQ_NOTCH = ((1250, 25),)
-_SEQ_JOINT = ((140, 18),)
-_SEQ_OVER = ((330, 180), (262, 180), (196, 280))
+# Non-blocking piezo tone sequencer tuned for RP2040 piezo sweet spot (660-2640 Hz)
+_SEQ_DEPART = ((1047, 110), (1319, 110), (1568, 110), (2093, 210))
+_SEQ_GREAT = ((1319, 100), (1568, 100), (2093, 220))
+_SEQ_OK = ((1047, 100), (1319, 150))
+_SEQ_PEN = ((660, 150), (440, 180))
+_SEQ_ATS = ((2640, 80), (1760, 80))
+_SEQ_NOTCH = ((2200, 42),)
+_SEQ_JOINT = ((1400, 35),)
+_SEQ_OVER = ((880, 180), (659, 180), (494, 300))
 
 
 class PiezoSeq:
@@ -60,7 +60,7 @@ class PiezoSeq:
         self.timer = seq[0][1]
         f, ms = seq[0]
         if f > 0:
-            audio.play(f, ms)
+            audio.play(f, ms + 12)
         else:
             audio.stop()
 
@@ -94,7 +94,7 @@ class PiezoSeq:
                     f, ms = self.seq[self.idx]
                     self.timer = ms
                     if f > 0:
-                        audio.play(f, ms)
+                        audio.play(f, ms + 12)
                     else:
                         audio.stop()
                 else:
@@ -105,8 +105,8 @@ class PiezoSeq:
 
         if horn_held and mode == sim.MODE_DRIVING:
             self.horn_phase += dt_ms
-            f = 440 if ((self.horn_phase // 55) & 1) else 370
-            audio.play(f, 60)
+            f = 1175 if ((self.horn_phase // 60) & 1) else 988
+            audio.play(f, 75)
             self.playing_horn = True
         elif self.playing_horn:
             audio.stop()
@@ -147,7 +147,15 @@ def _draw_lobby(mp_mode, is_host, connected):
     d.fill(0)
     d.drawFilledRectangle(0, 0, 72, 8, 1)
     _text_center(36, 1, "VS RACE" if mp_mode == lnk.MP_VS else "CO-OP 2P", 0)
-    if connected:
+    if mp_mode == lnk.MP_COOP:
+        role = "<P1:DRV>" if is_host else "<P2:CON>"
+        _text_center(36, 11, role, 1)
+        if connected:
+            _text_center(36, 21, "A:START" if is_host else "WAIT P1", 1)
+        else:
+            _text_center(36, 21, "L/R ROLE", 1)
+        _text_center(36, 31, "B: CANCEL", 1)
+    elif connected:
         _text_center(36, 13, "LINKED!", 1)
         role = "P1 HOST" if is_host else "P2 JOIN"
         _text_center(36, 21, role, 1)
@@ -414,11 +422,15 @@ def main():
     mp_mode = lnk.MP_SOLO
     in_lobby = False
     is_host = False
+    # Locked Co-op role latched at launch (0=none, 1=P1 Driver, 2=P2 Conductor)
+    ROLE_NONE = 0
+    ROLE_DRIVER = 1
+    ROLE_CONDUCTOR = 2
+    coop_role = ROLE_NONE
     rival = None
     guest_horn_held = False
     p_horn_edge = False
     p_alert = False
-    p_eb = False
     p_conf = False
     tx_div = 0
 
@@ -467,15 +479,22 @@ def main():
             d.update()
             continue
 
-        # Half-duplex Link Lobby (press A on P1 device to act as Host!)
+        # Half-duplex Link Lobby
+        #   CO-OP: explicit L/R role lock (<P1:DRV> vs <P2:CON>) so both never host!
+        #   VS   : press A on P1 device to act as Host.
         if in_lobby:
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
             if j_b:
                 link.stop()
                 in_lobby = False
                 is_host = False
+                coop_role = ROLE_NONE
                 continue
-            if j_a and not link.connected():
+            if mp_mode == lnk.MP_COOP and not link.connected():
+                if j_left or j_right:
+                    is_host = not is_host
+                    seq.update(sim.EVT_NOTCH, False, state.mode, sim.FIXED_DT_MS)
+            elif mp_mode == lnk.MP_VS and j_a and not link.connected():
                 is_host = True
 
             tx_div += 1
@@ -484,6 +503,7 @@ def main():
                 link.send(lnk.pack_lobby(mp_mode, 0, go_now, True, 0))
                 if go_now:
                     in_lobby = False
+                    coop_role = ROLE_DRIVER if mp_mode == lnk.MP_COOP else ROLE_NONE
                     state.horn_disabled = (mp_mode == lnk.MP_COOP)
                     rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
                     state.start_new_run()
@@ -497,6 +517,7 @@ def main():
                     link.send(lnk.pack_lobby(mp_mode, 0, False, True, 0))
                     if info["go"]:
                         in_lobby = False
+                        coop_role = ROLE_CONDUCTOR if mp_mode == lnk.MP_COOP else ROLE_NONE
                         state.horn_disabled = False
                         rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
                         state.start_new_run()
@@ -506,8 +527,8 @@ def main():
             d.update()
             continue
 
-        # Co-op Guest (P2 Conductor / Horn)
-        if mp_mode == lnk.MP_COOP and not is_host:
+        # LOCKED Co-op Guest (P2 Conductor: ONLY Horn A + Safety Call B)
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_CONDUCTOR:
             pkt = link.poll()
             ev = 0
             if pkt is not None and pkt[1] == lnk.PKT_COOP_HOST:
@@ -525,15 +546,15 @@ def main():
                 state._update_track_context()
                 guest_horn_held = h["horn_on"]
                 ev = h["events_lo"]
-                link.send(lnk.pack_coop_guest(j_a, h_a, (j_b or j_up), j_right, j_a))
+                link.send(lnk.pack_coop_guest(j_a, h_a, j_b, False, j_a))
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
             seq.update(ev, (h_a or guest_horn_held), state.mode, sim.FIXED_DT_MS)
             render(state, mp_mode=mp_mode, conductor_view=True)
             d.update()
             continue
 
-        # Host (SOLO, VS RACE, or CO-OP P1 Driver)
-        if mp_mode == lnk.MP_COOP and is_host:
+        # Host (SOLO, VS RACE, or LOCKED CO-OP P1 Driver)
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER:
             pkt = link.poll()
             if pkt is not None and pkt[1] == lnk.PKT_COOP_GUEST:
                 g = lnk.unpack_coop_guest(pkt)
@@ -541,13 +562,11 @@ def main():
                     p_horn_edge = True
                 if g["alert_pressed"]:
                     p_alert = True
-                if g["eb_pressed"]:
-                    p_eb = True
                 if g["confirm_pressed"]:
                     p_conf = True
                 guest_horn_held = g["horn_held"]
 
-        conf_a = j_a or (mp_mode == lnk.MP_COOP and is_host and p_conf)
+        conf_a = j_a or (mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and p_conf)
         if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR):
             p_conf = False
 
@@ -558,23 +577,21 @@ def main():
             right=j_right,
             a=conf_a if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR) else j_a,
             b=j_b,
-            r=p_eb,
+            r=False,
             horn_held=(guest_horn_held if mp_mode == lnk.MP_COOP else h_a),
             dt_ms=sim.FIXED_DT_MS,
         )
 
-        if mp_mode == lnk.MP_COOP and is_host and state.mode == sim.MODE_DRIVING:
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and state.mode == sim.MODE_DRIVING:
             if p_horn_edge:
                 state.trigger_horn()
             if p_alert:
                 state.trigger_safety_call()
             p_horn_edge = False
             p_alert = False
-            p_eb = False
-        elif mp_mode == lnk.MP_COOP and is_host:
+        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER:
             p_horn_edge = False
             p_alert = False
-            p_eb = False
 
         tx_div += 1
         if mp_mode == lnk.MP_VS and link is not None:
@@ -596,7 +613,7 @@ def main():
                         state.last_result["offset_cm"] if fin else 0,
                         max(0, (state.time_left_ms + 999) // 1000),
                     ))
-        elif mp_mode == lnk.MP_COOP and is_host and link is not None and (tx_div % 2 == 0):
+        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and link is not None and (tx_div % 2 == 0):
             si = state.next_signal_idx()
             sw = (si >= 0 and 0 <= state.next_signal_dist_m() <= 220 and state.signal_aspect[si] in (sim.SIG_YELLOW, sim.SIG_RED))
             wh = (state.active_whistle_dist_m != -999 and state.active_whistle_dist_m <= 65)

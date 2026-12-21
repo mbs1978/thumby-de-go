@@ -16,14 +16,13 @@ On **both** `Thumby De Go` (MicroPython) and `Thumby De Go Color`, use **`LEFT` 
 
 1. **`SOLO`** — Classic single-player Yamanote commuter run.
 2. **`VS RACE`** — Connect two matching handhelds via USB link cable and race head-to-head on **parallel tracks**! You'll see your rival's train rushing ahead/beside you (with a live `R:+/-m` delta badge), and finish screens show **`YOU WIN!` / `YOU LOSE` / `TIE!`**.
-3. **`CO-OP`** — Two-player train crew!
-   - **P1 (Host — Driver):** Controls Power (`UP/DOWN`) and Brake (`LEFT/RIGHT`, `R` EB). *Horn is handed off to P2!*
-   - **P2 (Client — Conductor):** Sees the live cab view + Conductor Console:
+3. **`CO-OP`** — Two-player train crew (**strictly locked roles**!):
+   - **P1 (Host — Driver):** Owns Power & Brake (`EB` included). *Horn is handed over to P2!*
+   - **P2 (Client — Conductor):** Sees the live cab view + locked **Conductor Console** (cannot change Power, Brake, or EB):
      - **`A` / `LEFT`** (`A` on Original Thumby) — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
-     - **`B`** (`B`/`UP` on Original Thumby) — **Safety Call** (scores **`SAFE OK! +1s +150`** near Yellow/Red signals or lower speed limits!)
-     - **`RIGHT` / `DOWN`** (`RIGHT` on Original Thumby) — **Emergency Brake Pull Cord** (engages `EB`!)
+     - **`B`** — **Safety Call** (scores **`SAFE OK! +1s +150`** / **`LIM CALL! +1s +150`** near Yellow/Red signals or lower speed limits!)
 
-> **Link pairing tip:** On **Thumby Color**, `engine_link` auto-assigns Host/Client as soon as the USB-C link cable connects—Host presses **`A`** to launch. On **Original Thumby** (half-duplex `thumby.link`), press **`A`** on the device you want as **P1 Host** (the other auto-joins as **P2**).
+> **Link pairing tip:** On **Thumby Color**, `engine_link` auto-assigns Host/Client and permanently locks roles at launch—Host presses **`A`** to start. On **Original Thumby** (`CO-OP` lobby), pick **`<P1:DRV>`** on one unit and **`<P2:CON>`** on the other with `LEFT`/`RIGHT`, then P1 presses **`A`** to launch.
 
 ## Controls (Authentic Two-Handle Mascon, Interlocked)
 

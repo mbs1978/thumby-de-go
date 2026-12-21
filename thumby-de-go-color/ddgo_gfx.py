@@ -556,19 +556,16 @@ def _draw_conductor_desk(fb, st, horn_held, sig_warn, whistle_near):
     _text_center(fb, 33, 105, "A/L: HORN", hfg)
     _text_center(fb, 33, 114, "BLOW NOW!" if whistle_near else "KEITEKI", hfg)
 
-    # Right side: CALL (B) & E-BRAKE cord (RIGHT/DOWN)
+    # Right side: CALL (B) & locked role indicator (no train controls for P2!)
     cbg = COL_CYAN if (sig_warn and st.blink_ms < 550) else rgb565(26, 46, 56)
     cfg = COL_BLACK if (sig_warn and st.blink_ms < 550) else COL_CYAN
     fb.fill_rect(66, 100, 58, 11, cbg)
     fb.rect(66, 100, 58, 11, COL_DESK_HI)
     _text_center(fb, 95, 103, "B: CALL", cfg)
 
-    eb_on = st.brake == sim.MAX_BRAKE
-    ebg = COL_RED if eb_on else rgb565(56, 26, 26)
-    efg = COL_WHITE if eb_on else COL_ORANGE
-    fb.fill_rect(66, 113, 58, 11, ebg)
-    fb.rect(66, 113, 58, 11, COL_DESK_HI)
-    _text_center(fb, 95, 116, "R: EB CORD", efg)
+    fb.fill_rect(66, 113, 58, 11, COL_PANEL)
+    fb.rect(66, 113, 58, 11, COL_YAMANOTE)
+    _text_center(fb, 95, 116, "ROLE: P2 LOCK", COL_YAMANOTE)
 
 
 def draw_lobby(fb, pal, mp_label, is_host, connected, rtc_hm="17:30"):
@@ -581,7 +578,7 @@ def draw_lobby(fb, pal, mp_label, is_host, connected, rtc_hm="17:30"):
     fb.fill_rect(10, 50, 108, 44, COL_PANEL)
     fb.rect(10, 50, 108, 44, COL_YAMANOTE if connected else COL_DESK_HI)
     if connected:
-        role = "HOST (P1 DRIVER)" if is_host and mp_label == "CO-OP" else ("CLIENT (P2 HORN)" if mp_label == "CO-OP" else ("HOST (P1)" if is_host else "JOINED (P2)"))
+        role = "P1: DRIVER LOCK" if (is_host and mp_label == "CO-OP") else ("P2: CONDUCTOR" if mp_label == "CO-OP" else ("HOST (P1)" if is_host else "JOINED (P2)"))
         _text_center(fb, 64, 59, "LINKED!", COL_GREEN)
         _text_center(fb, 64, 71, role, COL_YEL)
         _text_center(fb, 64, 82, "A: GO!" if is_host else "WAIT HOST...", COL_CYAN)

@@ -136,24 +136,30 @@ def main():
     mp_mode = lnk.MP_SOLO
     in_lobby = False
     is_host = True
+    # Locked Co-op role latched at game launch (0=none, 1=P1 Driver, 2=P2 Conductor)
+    ROLE_NONE = 0
+    ROLE_DRIVER = 1
+    ROLE_CONDUCTOR = 2
+    coop_role = ROLE_NONE
     rival = None
     coop_guest_sig_warn = False
     coop_guest_whistle = False
     coop_guest_horn = False
     pending_guest_horn_edge = False
     pending_guest_alert = False
-    pending_guest_eb = False
     pending_guest_confirm = False
     guest_horn_held = False
     link_lost_shown = False
 
     def _leave_link():
-        nonlocal in_lobby, rival, link_lost_shown
+        nonlocal in_lobby, rival, link_lost_shown, coop_role, guest_horn_held
         if link is not None:
             link.stop()
         in_lobby = False
         rival = None
         link_lost_shown = False
+        coop_role = ROLE_NONE
+        guest_horn_held = False
         state.horn_disabled = False
         state.mode = sim.MODE_TITLE
 
@@ -227,6 +233,7 @@ def main():
                         state.sky_pref = info["sky_pref"]
                         if info["go"]:
                             in_lobby = False
+                            coop_role = ROLE_CONDUCTOR if mp_mode == lnk.MP_COOP else ROLE_NONE
                             state.horn_disabled = False
                             rival = {"pos_cm": 0, "speed_kmh": 0, "score": 0, "finished": False, "horn_on": False, "eb_on": False} if mp_mode == lnk.MP_VS else None
                             state.start_new_run()
@@ -236,6 +243,7 @@ def main():
                 link.send(lnk.pack_lobby(mp_mode, 0, go_now, True, state.sky_pref))
                 if go_now:
                     in_lobby = False
+                    coop_role = ROLE_DRIVER if mp_mode == lnk.MP_COOP else ROLE_NONE
                     state.horn_disabled = (mp_mode == lnk.MP_COOP)
                     rival = {"pos_cm": 0, "speed_kmh": 0, "score": 0, "finished": False, "horn_on": False, "eb_on": False} if mp_mode == lnk.MP_VS else None
                     state.start_new_run()
@@ -249,13 +257,14 @@ def main():
         # ------------------------------------------------------------------
         # ACTIVE GAMEPLAY: SOLO / VS RACE / CO-OP HOST / CO-OP GUEST
         # ------------------------------------------------------------------
-        if mp_mode == lnk.MP_COOP and not is_host:
-            # P2 Conductor / Horn client: sends horn/call/EB, mirrors Host cab
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_CONDUCTOR:
+            # LOCKED P2 Conductor: ONLY Horn (A/LEFT) + Safety Call (B).
+            # Zero access to power, brake, or EB controls!
             if j_menu:
                 _leave_link()
                 continue
 
-            link.send(lnk.pack_coop_guest(j_horn, h_horn, j_b, (j_right or j_down), j_a))
+            link.send(lnk.pack_coop_guest(j_horn, h_horn, j_b, False, j_a))
             pkt = link.poll()
             ev = 0
             if pkt is not None and pkt[1] == lnk.PKT_COOP_HOST:
@@ -293,8 +302,8 @@ def main():
             engine_draw.back_fb_data()[:] = work_buf
             continue
 
-        # Host (SOLO, VS RACE, or CO-OP P1 Driver)
-        if mp_mode == lnk.MP_COOP and is_host:
+        # Host (SOLO, VS RACE, or LOCKED CO-OP P1 Driver)
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER:
             pkt = link.poll()
             if pkt is not None and pkt[1] == lnk.PKT_COOP_GUEST:
                 g = lnk.unpack_coop_guest(pkt)
@@ -302,8 +311,6 @@ def main():
                     pending_guest_horn_edge = True
                 if g["alert_pressed"]:
                     pending_guest_alert = True
-                if g["eb_pressed"]:
-                    pending_guest_eb = True
                 if g["confirm_pressed"]:
                     pending_guest_confirm = True
                 guest_horn_held = g["horn_held"]
@@ -312,7 +319,7 @@ def main():
                 link_lost_shown = True
 
         # Apply P2 confirm on Result / End screens in Co-op
-        confirm_a = j_a or (mp_mode == lnk.MP_COOP and is_host and pending_guest_confirm)
+        confirm_a = j_a or (mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and pending_guest_confirm)
         if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR):
             pending_guest_confirm = False
 
@@ -321,31 +328,29 @@ def main():
             continue
 
         state.step(
-            up=j_r,                       # RB: Power Up (N -> P5)
-            down=j_l,                     # LB: Power Down (P5 -> N)
-            left=j_up,                    # UP: Release Brake (EB -> B8 -> B0)
-            right=j_down,                 # DOWN: Apply Brake (B0 -> B8 -> EB)
+            up=j_r,          # RB: Power Up (N -> P5)
+            down=j_l,        # LB: Power Down (P5 -> N)
+            left=j_up,       # UP: Release Brake (EB -> B8 -> B0)
+            right=j_down,    # DOWN: Apply Brake (B0 -> B8 -> EB)
             a=confirm_a if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR) else j_horn,
             b=j_b,
-            r=(j_right or pending_guest_eb),  # RIGHT: EB toggle (or P2 pull cord)
+            r=j_right,       # RIGHT: EB toggle (P1 Driver only)
             menu=j_menu,
             horn_held=(guest_horn_held if mp_mode == lnk.MP_COOP else h_horn),
             dt_ms=sim.FIXED_DT_MS,
         )
 
-        # Apply P2 Conductor's Horn & Safety Call on Co-op Host!
-        if mp_mode == lnk.MP_COOP and is_host and state.mode == sim.MODE_DRIVING:
+        # Apply P2 Conductor's Horn & Safety Call on locked P1 Driver!
+        if mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and state.mode == sim.MODE_DRIVING:
             if pending_guest_horn_edge:
                 state.trigger_horn()
             if pending_guest_alert:
                 state.trigger_safety_call()
             pending_guest_horn_edge = False
             pending_guest_alert = False
-            pending_guest_eb = False
-        elif mp_mode == lnk.MP_COOP and is_host:
+        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER:
             pending_guest_horn_edge = False
             pending_guest_alert = False
-            pending_guest_eb = False
 
         # Send link updates
         if mp_mode == lnk.MP_VS and link is not None:
@@ -362,7 +367,7 @@ def main():
             elif not link.connected() and not link_lost_shown:
                 state._set_banner("LINK LOST", 1800, True)
                 link_lost_shown = True
-        elif mp_mode == lnk.MP_COOP and is_host and link is not None:
+        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and link is not None:
             si = state.next_signal_idx()
             sig_warn = (si >= 0 and 0 <= state.next_signal_dist_m() <= 220 and state.signal_aspect[si] in (sim.SIG_YELLOW, sim.SIG_RED))
             sig_warn = sig_warn or (0 <= state.next_limit_dist_m <= 180 and state.next_limit_kmh < state.active_limit_kmh)

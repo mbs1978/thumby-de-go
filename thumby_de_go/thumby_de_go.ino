@@ -30,21 +30,21 @@ static int32_t noteTimerMs = 0;
 static bool playingHorn = false;
 static uint32_t hornPhaseMs = 0;
 
-static const NoteStep SEQ_DEPART[] = { {523,90},{659,90},{784,90},{1047,160} };
-static const NoteStep SEQ_GREAT[]  = { {659,80},{784,80},{1047,180} };
-static const NoteStep SEQ_OK[]     = { {523,80},{659,120} };
-static const NoteStep SEQ_PEN[]    = { {190,140},{140,160} };
-static const NoteStep SEQ_ATS[]    = { {1320,60},{880,60} };
-static const NoteStep SEQ_NOTCH[]  = { {1250,25} };
-static const NoteStep SEQ_JOINT[]  = { {140,18} };
-static const NoteStep SEQ_OVER[]   = { {330,180},{262,180},{196,280} };
+static const NoteStep SEQ_DEPART[] = { {1047,110},{1319,110},{1568,110},{2093,210} };
+static const NoteStep SEQ_GREAT[]  = { {1319,100},{1568,100},{2093,220} };
+static const NoteStep SEQ_OK[]     = { {1047,100},{1319,150} };
+static const NoteStep SEQ_PEN[]    = { {660,150},{440,180} };
+static const NoteStep SEQ_ATS[]    = { {2640,80},{1760,80} };
+static const NoteStep SEQ_NOTCH[]  = { {2200,45} };
+static const NoteStep SEQ_JOINT[]  = { {1400,35} };
+static const NoteStep SEQ_OVER[]   = { {880,180},{659,180},{494,300} };
 
 static void playSeq(const NoteStep* seq, uint8_t len) {
     activeSeq = seq;
     activeSeqLen = len;
     activeSeqIdx = 0;
     noteTimerMs = seq[0].ms;
-    if (seq[0].freq > 0) thumby.play(seq[0].freq, 16000);
+    if (seq[0].freq > 0) thumby.play(seq[0].freq, 32768);
     else thumby.stopPlay();
 }
 
@@ -68,7 +68,7 @@ static void updateAudio(uint32_t events, bool hornHeld, int32_t dtMs) {
             if (activeSeqIdx < activeSeqLen) {
                 noteTimerMs = activeSeq[activeSeqIdx].ms;
                 uint16_t f = activeSeq[activeSeqIdx].freq;
-                if (f > 0) thumby.play(f, 16000);
+                if (f > 0) thumby.play(f, 32768);
                 else thumby.stopPlay();
             } else {
                 activeSeq = nullptr;
@@ -82,8 +82,8 @@ static void updateAudio(uint32_t events, bool hornHeld, int32_t dtMs) {
     // Two-tone Japanese train horn while A is held during driving
     if (hornHeld && game.mode == ddgo::MODE_DRIVING) {
         hornPhaseMs += dtMs;
-        uint16_t f = ((hornPhaseMs / 55) & 1) ? 440 : 370;
-        thumby.play(f, 22000);
+        uint16_t f = ((hornPhaseMs / 60) & 1) ? 1175 : 988;
+        thumby.play(f, 32768);
         playingHorn = true;
     } else if (playingHorn) {
         thumby.stopPlay();
