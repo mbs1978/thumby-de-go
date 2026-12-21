@@ -9,7 +9,8 @@
 # Controls (Thumby Color layout — Two-Handle Mascon, interlocked):
 #   UP / DOWN   : Brake notch (UP releases B8->B0, DOWN applies B0->B8->EB)
 #   LB / RB     : Power notch (LB down P5->N, RB up N->P5) [requires brake B0]
-#   LEFT / RIGHT: Mode select on Title (unassigned during driving)
+#   LEFT        : Horn (Keiteki) [same as A] / Mode prev on Title
+#   RIGHT       : Emergency Brake (EB) toggle / Mode next on Title
 #   A           : Horn (Keiteki) / Confirm   [P2 owns horn in CO-OP]
 #   B           : Cut power to N / Sky (Title) / Safety Call (P2 CO-OP)
 #   MENU        : Pause / Cancel Link / Return to Title
@@ -174,7 +175,9 @@ def main():
         j_l = _btn_just(btn_l)
         j_r = _btn_just(btn_r)
         j_menu = _btn_just(btn_menu)
-        h_horn = _btn_held(btn_a)
+        # During driving/lobby/co-op, LEFT mirrors Horn and RIGHT toggles EB
+        j_horn = j_a or j_left
+        h_horn = _btn_held(btn_a) or _btn_held(btn_left)
 
         # ------------------------------------------------------------------
         # TITLE MENU: pick SOLO / VS RACE / CO-OP
@@ -252,7 +255,7 @@ def main():
                 _leave_link()
                 continue
 
-            link.send(lnk.pack_coop_guest(j_a, h_horn, j_b, j_down, j_a))
+            link.send(lnk.pack_coop_guest(j_horn, h_horn, j_b, (j_right or j_down), j_a))
             pkt = link.poll()
             ev = 0
             if pkt is not None and pkt[1] == lnk.PKT_COOP_HOST:
@@ -318,13 +321,13 @@ def main():
             continue
 
         state.step(
-            up=j_r,          # RB: Power Up (N -> P5)
-            down=j_l,        # LB: Power Down (P5 -> N)
-            left=j_up,       # UP: Release Brake (EB -> B8 -> B0)
-            right=j_down,    # DOWN: Apply Brake (B0 -> B8 -> EB)
-            a=confirm_a if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR) else j_a,
+            up=j_r,                       # RB: Power Up (N -> P5)
+            down=j_l,                     # LB: Power Down (P5 -> N)
+            left=j_up,                    # UP: Release Brake (EB -> B8 -> B0)
+            right=j_down,                 # DOWN: Apply Brake (B0 -> B8 -> EB)
+            a=confirm_a if state.mode in (sim.MODE_RESULT, sim.MODE_GAMEOVER, sim.MODE_CLEAR) else j_horn,
             b=j_b,
-            r=pending_guest_eb,  # P2 Conductor EB pull cord
+            r=(j_right or pending_guest_eb),  # RIGHT: EB toggle (or P2 pull cord)
             menu=j_menu,
             horn_held=(guest_horn_held if mp_mode == lnk.MP_COOP else h_horn),
             dt_ms=sim.FIXED_DT_MS,

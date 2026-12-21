@@ -19,9 +19,9 @@ On **both** `Thumby De Go` (MicroPython) and `Thumby De Go Color`, use **`LEFT` 
 3. **`CO-OP`** — Two-player train crew!
    - **P1 (Host — Driver):** Controls Power (`UP/DOWN`) and Brake (`LEFT/RIGHT`, `R` EB). *Horn is handed off to P2!*
    - **P2 (Client — Conductor):** Sees the live cab view + Conductor Console:
-     - **`A`** — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
+     - **`A` / `LEFT`** (`A` on Original Thumby) — **Keiteki Horn** (sounds & vibrates on *both* devices; scores **`HORN OK! +2s +300`** at `[X]` signs!)
      - **`B`** (`B`/`UP` on Original Thumby) — **Safety Call** (scores **`SAFE OK! +1s +150`** near Yellow/Red signals or lower speed limits!)
-     - **`DOWN`** (`RIGHT` on Original Thumby) — **Emergency Brake Pull Cord** (engages `EB`!)
+     - **`RIGHT` / `DOWN`** (`RIGHT` on Original Thumby) — **Emergency Brake Pull Cord** (engages `EB`!)
 
 > **Link pairing tip:** On **Thumby Color**, `engine_link` auto-assigns Host/Client as soon as the USB-C link cable connects—Host presses **`A`** to launch. On **Original Thumby** (half-duplex `thumby.link`), press **`A`** on the device you want as **P1 Host** (the other auto-joins as **P2**).
 
@@ -33,10 +33,9 @@ Applying brake (`B1`–`EB`) automatically cuts power to `N`. Raising power requ
 |---|---|---|---|
 | Power Notch (`N` ↔ `P5`) | `UP` / `DOWN` | `RB` (Up) / `LB` (Down) | `Up` / `Down` |
 | Brake Notch (`B0` ↔ `B8` ↔ `EB`) | `RIGHT` / `LEFT` | `DOWN` (Apply) / `UP` (Release) | `Right` / `Left` |
-| `LEFT` / `RIGHT` (D-pad) | Brake notch | Mode select on Title *(unused while driving)* | — |
-| Horn (*Keiteki*) / Confirm | `A` | `A` | `A` / `Space` / `Enter` |
+| Horn (*Keiteki*) / Confirm | `A` | `A` or `LEFT` *(Title `L/R`: mode select)* | `A` / `Space` / `Enter` |
 | Quick Cut to `N` / Pause / Sky | `B` (cuts to `N`, or Pause in `N`) | `B` (cuts to `N`; on title cycles RTC sky) | `B` / `N` |
-| Emergency Brake (`EB`) | Right to `B8` → `EB` | Down past `B8` → `EB` | `R` |
+| Emergency Brake (`EB`) toggle | Right to `B8` → `EB` | `RIGHT` (or Down past `B8`) | `R` |
 | Pause / Resume | `B` (when in `N`) | `MENU` button | `P` / `Esc` |
 
 ---
