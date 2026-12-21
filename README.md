@@ -5,6 +5,7 @@ A dual-native **PS1 *Densha de GO!***–style commuter train simulator built for
 - **Thumby De Go — MicroPython** (`thumby-de-go-mpy/`) — **No-flash** edition for **Original Thumby** (RP2040, `72×40` 1-bit OLED) that runs inside `/Games/ThumbyDeGo/` right alongside your existing installed games
 - **Thumby De Go — Arduino C/C++** (`thumby_de_go/`) — Native **Arduino C/C++** sketch for **Original Thumby** (RP2040, `72×40` 1-bit monochrome OLED, 6 buttons, piezo speaker)
 - **Thumby De Go Color** (`thumby-de-go-color/`) — Native **MicroPython** game for **Thumby Color** (RP2350, `128×128` 16-bit RGB565 TFT, 9 buttons, magnetic buzzer, **DC vibration motor**, **internal RTC clock**)
+- **Arduboy De Go** (`arduboy_de_go/`) — Native **Arduino C/C++** sketch (`Arduboy2` + `ArduboyTones`) for **Arduboy FX** and **Arduboy Mini** (ATmega32u4, `128×64` 1-bit OLED, 6 buttons, piezo speaker, plus `info.json` multi-game flashcart manifest)
 - **`desktop-preview/`** — C++ & Python **bit-exact parity tests**, PNG frame exporter, and an interactive **Tkinter dual-screen preview**
 - **`shared/route_spec.md`** — Canonical physics constants, scoring rules, and route table
 
@@ -92,6 +93,26 @@ Power-cycle your Thumby and launch **ThumbyDeGo** from the menu. *(You can also 
 3. Launch **ThumbyDeGoColor** from the Thumby Color menu!
    - **Internal RTC:** On startup, the sky automatically switches between **Morning**, **Day**, **Sunset/Dusk**, and **Night** (with lit skyline windows, crescent moon, and headlight cone). Press **`B`** on the title screen to cycle `AUTO / MORN / DAY / DUSK / NIGHT`.
    - **Haptics:** The DC vibration motor pulses rhythmic *clack-clack* bogie rail joints every 25 m, clicks on notch changes, and rumbles on `EB` / horn / penalties.
+
+### 4. Arduboy FX & Arduboy Mini (`Arduboy De Go`)
+The same binary runs identically on **both Arduboy FX and Arduboy Mini** (ATmega32u4, `128×64` OLED):
+
+1. Install `arduino:avr` plus libraries `Arduboy2` and `ArduboyTones`:
+   ```bash
+   arduino-cli core install arduino:avr
+   arduino-cli lib install "Arduboy2" "ArduboyTones"
+   ```
+2. Compile (verified: **23,564 B / 82% flash**, **2,004 B / 78% RAM**, `556 B` free for stack):
+   ```bash
+   arduino-cli compile --fqbn arduino:avr:leonardo arduboy_de_go
+   ```
+3. Upload directly over USB (`-p /dev/ttyACM0`):
+   ```bash
+   arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:leonardo arduboy_de_go
+   ```
+   *(Or export the `.hex` and add `arduboy_de_go/info.json` + `.hex` into an **Arduboy FX / Mini multi-game flashcart** image via Cart Builder / Arduboy Toolset so it sits alongside all your other games!)*
+
+**Arduboy Controls:** `UP`/`DOWN` Power (`N ↔ P5`), `RIGHT`/`LEFT` Brake (`B0 ↔ B8 ↔ EB`), `A` Horn / Confirm, `B` Cut to `N` (or Pause when in `N`).
 
 ---
 

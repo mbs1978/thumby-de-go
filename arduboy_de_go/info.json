@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 4,
+  "title": "Arduboy De Go",
+  "description": "PS1 Densha de GO!-style Yamanote Line commuter train simulator with two-handle interlocked Mascon physics, signals, whistle zones, and precision 0m stops.",
+  "author": "Michael Smiley",
+  "version": "1.0",
+  "genre": "Simulation",
+  "url": "https://github.com/mbs1978/thumby-de-go",
+  "sourceUrl": "https://github.com/mbs1978/thumby-de-go",
+  "binaries": [
+    {
+      "title": "Arduboy De Go",
+      "filename": "arduboy_de_go.ino.leonardo.hex",
+      "device": "Arduboy"
+    },
+    {
+      "title": "Arduboy De Go (FX / Mini)",
+      "filename": "arduboy_de_go.ino.leonardo.hex",
+      "device": "ArduboyFX"
+    }
+  ]
+}
