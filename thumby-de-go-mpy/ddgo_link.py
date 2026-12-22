@@ -64,9 +64,7 @@ def _get_i16(b, idx):
 
 
 def _put_i32(b, idx, val):
-    v = int(val)
-    if v < 0:
-        v += 0x100000000
+    v = int(val) & 0xFFFFFFFF
     b[idx] = v & 0xFF
     b[idx + 1] = (v >> 8) & 0xFF
     b[idx + 2] = (v >> 16) & 0xFF
@@ -75,7 +73,7 @@ def _put_i32(b, idx, val):
 
 def _get_i32(b, idx):
     v = b[idx] | (b[idx + 1] << 8) | (b[idx + 2] << 16) | (b[idx + 3] << 24)
-    return v - 0x100000000 if v >= 0x80000000 else v
+    return v - (1 << 32) if v >= 0x80000000 else v
 
 
 def verify(buf):
