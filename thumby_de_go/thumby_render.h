@@ -100,14 +100,19 @@ static inline void draw_track_view(MonoCanvas& fb, const GameState& s) {
     const int vp_shift = s.visual_curve_x10 / 28; // curve bends vanishing point
     const int vp_x = 36 + vp_shift;
 
-    // Distant skyline silhouettes (sparse 1px outlines so track & HUD stay crisp)
+    // Outlined skyline wrapping seamlessly as the track curves
     const int sky_h[12] = { 2,4,3,5,2,5,3,4,2,4,3,2 };
+    int sky_off = (int)(((s.sky_scroll_x100 / 100) % 72 + 72) % 72);
     for (int i = 0; i < 12; ++i) {
-        int bx = i * 6;
+        int bx = ((i * 6 - sky_off) % 72 + 72) % 72;
         int bh = sky_h[i];
-        fb.line(bx, horizon_y - bh, bx + 4, horizon_y - bh, 1);
-        fb.line(bx, horizon_y - bh, bx, horizon_y, 1);
-        fb.line(bx + 4, horizon_y - bh, bx + 4, horizon_y, 1);
+        for (int rep = 0; rep < 2; ++rep) {
+            int ox = rep == 0 ? bx : bx - 72;
+            if (ox + 4 < 0 || ox >= 72) continue;
+            fb.line(ox, horizon_y - bh, ox + 4, horizon_y - bh, 1);
+            fb.line(ox, horizon_y - bh, ox, horizon_y, 1);
+            fb.line(ox + 4, horizon_y - bh, ox + 4, horizon_y, 1);
+        }
     }
     // Horizon line
     fb.line(0, horizon_y, 71, horizon_y, 1);

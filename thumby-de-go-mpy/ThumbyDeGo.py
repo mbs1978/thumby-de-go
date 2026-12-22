@@ -171,13 +171,18 @@ def _draw_track_view(st, rival=None):
     by = 31
     vp_x = 36 + st.visual_curve_x10 // 28
 
+    # Outlined skyline wrapping seamlessly as the track curves
+    sky_off = (st.sky_scroll_x100 // 100) % 72
     for i in range(12):
-        bx = i * 6
+        bx = (i * 6 - sky_off) % 72
         bh = _SKY_H[i]
         top = hy - bh
-        d.drawLine(bx, top, bx + 4, top, 1)
-        d.drawLine(bx, top, bx, hy, 1)
-        d.drawLine(bx + 4, top, bx + 4, hy, 1)
+        for ox in (bx, bx - 72):
+            if ox + 4 < 0 or ox >= 72:
+                continue
+            d.drawLine(ox, top, ox + 4, top, 1)
+            d.drawLine(ox, top, ox, hy, 1)
+            d.drawLine(ox + 4, top, ox + 4, hy, 1)
     d.drawLine(0, hy, 71, hy, 1)
 
     d.drawLine(18, 8, vp_x - 1, hy - 3, 1)
@@ -587,6 +592,8 @@ def main():
                     state.banner = None
             target_c = state.active_curve * 10
             state.visual_curve_x10 += (target_c - state.visual_curve_x10) // 8
+            if state.mode == sim.MODE_DRIVING:
+                state.sky_scroll_x100 += (state.visual_curve_x10 * state.speed_cms) // 3600
 
             seq.update(ev, (h_a or guest_horn_held), state.mode, sim.FIXED_DT_MS)
             render(state, mp_mode=mp_mode, conductor_view=True)

@@ -153,6 +153,7 @@ void init_game(GameState& s) {
     s.total_abs_time_err_s = 0;
     s.blink_ms = 0;
     s.visual_curve_x10 = 0;
+    s.sky_scroll_x100 = 0;
     s.banner = nullptr;
     s.banner_ms = 0;
     s.banner_bad = false;
@@ -183,6 +184,7 @@ void start_leg(GameState& s, uint8_t leg_idx) {
     s.brake = 5; // Parked with B5 holding at platform
     s.leg_elapsed_ms = 0;
     s.visual_curve_x10 = 0;
+    s.sky_scroll_x100 = 0;
     s.red_hold_ms = 0;
     s.ats_active = false;
     s.ats_timer_ms = 0;
@@ -517,10 +519,11 @@ void step_game(GameState& s, const Input& in, int32_t dt_ms) {
         }
     }
 
-    // Smooth visual curve interpolation
+    // Smooth visual curve interpolation + skyline horizontal parallax
     int32_t target_c = (int32_t)s.active_curve * 10;
     int32_t diff_c = target_c - s.visual_curve_x10;
     s.visual_curve_x10 += diff_c / 8;
+    s.sky_scroll_x100 += (s.visual_curve_x10 * s.speed_cms) / 3600;
 
     update_track_context(s);
 

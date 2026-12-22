@@ -153,33 +153,39 @@ def _circle_fill(fb, cx, cy, r, color):
         fb.hline(cx - span, cy + dy, span * 2 + 1, color)
 
 
-def _draw_sky_and_city(fb, pal, horizon_y, vp_shift, top_y=12):
+def _draw_sky_and_city(fb, pal, horizon_y, sky_off, top_y=12):
     s0, s1, s2 = pal["sky"]
     band = max(1, (horizon_y - top_y) // 3)
     fb.fill_rect(0, top_y, W, band, s0)
     fb.fill_rect(0, top_y + band, W, band, s1)
     fb.fill_rect(0, top_y + band * 2, W, horizon_y - (top_y + band * 2), s2)
 
-    # Sun / Moon / Stars
+    # Sun / Moon / Stars (gentle 1/4-speed parallax for 3D depth!)
+    sun_shift = (sky_off // 4) % W
     if pal["night"]:
-        _circle_fill(fb, 104, 21, 5, pal["sun"])
-        _circle_fill(fb, 106, 19, 4, s0)
+        mx = (104 - sun_shift) % W
+        _circle_fill(fb, mx, 21, 5, pal["sun"])
+        _circle_fill(fb, mx + 2, 19, 4, s0)
         for sx, sy in ((14, 16), (34, 19), (58, 15), (76, 22), (90, 16), (118, 25)):
-            fb.pixel(sx, sy, COL_WHITE)
+            fb.pixel((sx - sun_shift) % W, sy, COL_WHITE)
     else:
-        _circle_fill(fb, 98, 28 if pal["name"] == "DUSK" else 22, 6, pal["sun"])
+        sx = (98 - sun_shift) % W
+        _circle_fill(fb, sx, 28 if pal["name"] == "DUSK" else 22, 6, pal["sun"])
 
-    # Distant Tokyo skyline silhouettes (parallax subtle shift from curve)
-    off = (vp_shift // 2) % 8
+    # Distant Tokyo skyline silhouettes wrapping seamlessly across 128 px
+    off = sky_off % 128
     for i in range(16):
         bh = _SKYLINE[i]
-        bx = i * 8 - off
-        fb.fill_rect(bx, horizon_y - bh, 7, bh, pal["city"])
-        if pal["lit_windows"] and bh >= 14:
-            for wy in range(horizon_y - bh + 2, horizon_y - 2, 4):
-                if ((i + wy) & 1) == 0:
-                    fb.pixel(bx + 2, wy, pal["win"])
-                    fb.pixel(bx + 4, wy, pal["win"])
+        bx = (i * 8 - off) % 128
+        for ox in (bx, bx - 128):
+            if ox + 7 <= 0 or ox >= W:
+                continue
+            fb.fill_rect(ox, horizon_y - bh, 7, bh, pal["city"])
+            if pal["lit_windows"] and bh >= 14:
+                for wy in range(horizon_y - bh + 2, horizon_y - 2, 4):
+                    if ((i + wy) & 1) == 0:
+                        fb.pixel(ox + 2, wy, pal["win"])
+                        fb.pixel(ox + 4, wy, pal["win"])
 
 
 def _draw_track_scene(fb, st, pal, rival=None, role_hint=None):
@@ -188,7 +194,7 @@ def _draw_track_scene(fb, st, pal, rival=None, role_hint=None):
     vp_shift = st.visual_curve_x10 // 16
     vp_x = 64 + vp_shift
 
-    _draw_sky_and_city(fb, pal, horizon_y, vp_shift)
+    _draw_sky_and_city(fb, pal, horizon_y, st.sky_scroll_x100 // 100)
 
     # Ground plane
     fb.fill_rect(0, horizon_y, W, bottom_y - horizon_y + 1, pal["ground"])

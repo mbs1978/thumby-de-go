@@ -129,17 +129,22 @@ static inline void ab_draw_track_view(C& fb, const GameState& s) {
     const int vp_shift = s.visual_curve_x10 / 20;
     const int vp_x = 64 + vp_shift;
 
-    // Outlined Tokyo skyline (crisp 1-bit silhouettes with subtle lit windows)
+    // Outlined Tokyo skyline wrapping seamlessly as the track curves
     static const uint8_t sky_h[16] = { 4,7,5,9,6,8,3,10,6,5,8,6,7,4,8,5 };
+    int sky_off = (int)(((s.sky_scroll_x100 / 100) % 128 + 128) % 128);
     for (int i = 0; i < 16; ++i) {
-        int bx = i * 8;
+        int bx = ((i * 8 - sky_off) % 128 + 128) % 128;
         int bh = sky_h[i];
         int top = horizon_y - bh;
-        fb.line(bx, top, bx + 6, top, 1);
-        fb.line(bx, top, bx, horizon_y, 1);
-        fb.line(bx + 6, top, bx + 6, horizon_y, 1);
-        if (bh >= 7) fb.set_px(bx + 3, top + 2, 1);
-        if (bh >= 9) fb.set_px(bx + 3, top + 5, 1);
+        for (int rep = 0; rep < 2; ++rep) {
+            int ox = rep == 0 ? bx : bx - 128;
+            if (ox + 6 < 0 || ox >= AB_W) continue;
+            fb.line(ox, top, ox + 6, top, 1);
+            fb.line(ox, top, ox, horizon_y, 1);
+            fb.line(ox + 6, top, ox + 6, horizon_y, 1);
+            if (bh >= 7) fb.set_px(ox + 3, top + 2, 1);
+            if (bh >= 9) fb.set_px(ox + 3, top + 5, 1);
+        }
     }
     fb.line(0, horizon_y, 127, horizon_y, 1);
 

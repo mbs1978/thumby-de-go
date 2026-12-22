@@ -157,6 +157,7 @@ struct GameState {
     int8_t  active_grade;       // permille
     int8_t  active_curve;       // -127..127
     int32_t visual_curve_x10;   // smoothed curve for rendering
+    int32_t sky_scroll_x100;    // horizontal skyline parallax offset (px * 100)
 
     // Signals (max 4 per leg)
     uint8_t signal_aspect[4];

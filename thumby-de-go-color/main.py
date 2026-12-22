@@ -295,6 +295,10 @@ def main():
                 state.pos_rem = dp_num % 1000
             elif pkt is not None:
                 state.pos_rem = 0
+            target_c = state.active_curve * 10
+            state.visual_curve_x10 += (target_c - state.visual_curve_x10) // 8
+            if state.mode == sim.MODE_DRIVING:
+                state.sky_scroll_x100 += (state.visual_curve_x10 * state.speed_cms) // 3600
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
             if state.banner_ms > 0:
                 state.banner_ms = max(0, state.banner_ms - sim.FIXED_DT_MS)

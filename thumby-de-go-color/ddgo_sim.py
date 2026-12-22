@@ -124,6 +124,7 @@ class GameState:
         self.active_grade = 0
         self.active_curve = 0
         self.visual_curve_x10 = 0
+        self.sky_scroll_x100 = 0
 
         self.signal_aspect = [SIG_GREEN] * 4
         self.signal_passed = [False] * 4
@@ -274,6 +275,7 @@ class GameState:
         self.brake = 5
         self.leg_elapsed_ms = 0
         self.visual_curve_x10 = 0
+        self.sky_scroll_x100 = 0
         self.red_hold_ms = 0
         self.ats_active = False
         self.ats_timer_ms = 0
@@ -596,6 +598,7 @@ class GameState:
 
         target_c = self.active_curve * 10
         self.visual_curve_x10 += _tdiv(target_c - self.visual_curve_x10, 8)
+        self.sky_scroll_x100 += _tdiv(self.visual_curve_x10 * self.speed_cms, 3600)
 
         self._update_track_context()
 
