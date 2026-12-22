@@ -432,6 +432,10 @@ def main():
     p_horn_edge = False
     p_alert = False
     p_conf = False
+    g_horn_edge = False
+    g_alert_edge = False
+    g_conf_edge = False
+    host_go_burst = 0
     tx_div = 0
 
     last_ms = time.ticks_ms()
@@ -497,17 +501,22 @@ def main():
             elif mp_mode == lnk.MP_VS and j_a and not link.connected():
                 is_host = True
 
+            if is_host and link.connected() and j_a:
+                host_go_burst = 3
+
             tx_div += 1
-            if is_host and (tx_div % 2 == 0):
-                go_now = link.connected() and j_a
+            if is_host and (host_go_burst > 0 or tx_div % 2 == 0):
+                go_now = host_go_burst > 0
                 link.send(lnk.pack_lobby(mp_mode, 0, go_now, True, 0))
                 if go_now:
-                    in_lobby = False
-                    coop_role = ROLE_DRIVER if mp_mode == lnk.MP_COOP else ROLE_NONE
-                    state.horn_disabled = (mp_mode == lnk.MP_COOP)
-                    rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
-                    state.start_new_run()
-                    continue
+                    host_go_burst -= 1
+                    if host_go_burst == 0:
+                        in_lobby = False
+                        coop_role = ROLE_DRIVER if mp_mode == lnk.MP_COOP else ROLE_NONE
+                        state.horn_disabled = (mp_mode == lnk.MP_COOP)
+                        rival = {"pos_cm": 0, "score": 0, "finished": False} if mp_mode == lnk.MP_VS else None
+                        state.start_new_run()
+                        continue
 
             pkt = link.poll()
             if pkt is not None and pkt[1] == lnk.PKT_LOBBY:
@@ -529,6 +538,13 @@ def main():
 
         # LOCKED Co-op Guest (P2 Conductor: ONLY Horn A + Safety Call B)
         if mp_mode == lnk.MP_COOP and coop_role == ROLE_CONDUCTOR:
+            # Latch button edges so presses between packets are never dropped
+            if j_a:
+                g_horn_edge = True
+                g_conf_edge = True
+            if j_b:
+                g_alert_edge = True
+
             pkt = link.poll()
             ev = 0
             if pkt is not None and pkt[1] == lnk.PKT_COOP_HOST:
@@ -546,17 +562,36 @@ def main():
                 state._update_track_context()
                 guest_horn_held = h["horn_on"]
                 ev = h["events_lo"]
-                link.send(lnk.pack_coop_guest(j_a, h_a, j_b, False, j_a))
+                # Clear stale lobby DEPART! banner once synced to live driving
+                if state.mode == sim.MODE_DRIVING and state.banner == "DEPART!":
+                    state.banner = None
+                    state.banner_ms = 0
+                if link.send(lnk.pack_coop_guest(g_horn_edge, h_a, g_alert_edge, False, g_conf_edge)):
+                    g_horn_edge = False
+                    g_alert_edge = False
+                    g_conf_edge = False
+
+            # Keep blink, banner countdown, and curve smoothing alive on P2!
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
+            if state.banner_ms > 0:
+                state.banner_ms -= sim.FIXED_DT_MS
+                if state.banner_ms <= 0:
+                    state.banner_ms = 0
+                    state.banner = None
+            target_c = state.active_curve * 10
+            state.visual_curve_x10 += (target_c - state.visual_curve_x10) // 8
+
             seq.update(ev, (h_a or guest_horn_held), state.mode, sim.FIXED_DT_MS)
             render(state, mp_mode=mp_mode, conductor_view=True)
             d.update()
             continue
 
         # Host (SOLO, VS RACE, or LOCKED CO-OP P1 Driver)
+        coop_got_reply = False
         if mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER:
             pkt = link.poll()
             if pkt is not None and pkt[1] == lnk.PKT_COOP_GUEST:
+                coop_got_reply = True
                 g = lnk.unpack_coop_guest(pkt)
                 if g["horn_pressed"]:
                     p_horn_edge = True
@@ -613,7 +648,7 @@ def main():
                         state.last_result["offset_cm"] if fin else 0,
                         max(0, (state.time_left_ms + 999) // 1000),
                     ))
-        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and link is not None and (tx_div % 2 == 0):
+        elif mp_mode == lnk.MP_COOP and coop_role == ROLE_DRIVER and link is not None and (coop_got_reply or tx_div % 2 == 0):
             si = state.next_signal_idx()
             sw = (si >= 0 and 0 <= state.next_signal_dist_m() <= 220 and state.signal_aspect[si] in (sim.SIG_YELLOW, sim.SIG_RED))
             wh = (state.active_whistle_dist_m != -999 and state.active_whistle_dist_m <= 65)
