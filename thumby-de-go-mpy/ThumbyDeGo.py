@@ -571,7 +571,14 @@ def main():
                     g_alert_edge = False
                     g_conf_edge = False
 
-            # Keep blink, banner countdown, and curve smoothing alive on P2!
+            # Keep blink, banner countdown, curve smoothing, AND smooth track
+            # dead-reckoning alive between link packets (prevents sleeper aliasing!)
+            if state.mode == sim.MODE_DRIVING and state.speed_cms > 0 and pkt is None:
+                dp_num = state.speed_cms * sim.FIXED_DT_MS + state.pos_rem
+                state.pos_cm += dp_num // 1000
+                state.pos_rem = dp_num % 1000
+            elif pkt is not None:
+                state.pos_rem = 0
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
             if state.banner_ms > 0:
                 state.banner_ms -= sim.FIXED_DT_MS

@@ -288,6 +288,13 @@ def main():
                 state._set_banner("LINK LOST", 1800, True)
                 link_lost_shown = True
 
+            # Smooth dead-reckoning between link packets so track scrolls at full 20 Hz
+            if state.mode == sim.MODE_DRIVING and state.speed_cms > 0 and pkt is None:
+                dp_num = state.speed_cms * sim.FIXED_DT_MS + state.pos_rem
+                state.pos_cm += dp_num // 1000
+                state.pos_rem = dp_num % 1000
+            elif pkt is not None:
+                state.pos_rem = 0
             state.blink_ms = (state.blink_ms + sim.FIXED_DT_MS) % 1000
             if state.banner_ms > 0:
                 state.banner_ms = max(0, state.banner_ms - sim.FIXED_DT_MS)
